@@ -1879,50 +1879,134 @@
 
   /* ---------- Listen: Bible study read aloud by a voice stored on the device ---------- */
 
-  // The player speaks only with voices the device says are stored on it, in English. Online
-  // voices (Google's, Microsoft's "Online" voices, Android "network" voices) are never offered,
-  // and every utterance is given its voice, so the browser's default voice is never used.
-  // One verse is one utterance (Chrome stops long ones), and the next verse is queued while
-  // one is read, so phones read without a gap. Pause cancels and Play starts that verse again,
-  // because pause() and resume() are unreliable on Android.
+  // The player (below) decides what is read and when: chapters, verses, the place, the sleep
+  // timer, the screen. The engine only makes the sound. Everything that touches the device's
+  // speech is inside SpeechEngine, so another engine can take its place.
   // Kept on this device (localStorage): the settings below and where listening stopped.
   const LISTEN_KEY = 'teach-us-to-pray-listen';             // speed, voice, announcements, keep screen on
   const LISTEN_PLACE_KEY = 'teach-us-to-pray-listen-place'; // where listening stopped, e.g. "JHN/3/16"
   const LN = () => L.listen;
-  const isLocalVoice = (v) => v.localService === true && !/online|network/i.test(v.name + ' ' + v.voiceURI) && !/^google/i.test(v.name);
-  const englishVoice = (v) => /^en([-_]|$)/i.test(v.lang || '');
-  const canSpeak = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
   // Reading runs on from book to book, and from Malachi into Matthew. It stops after
   // Revelation and after the last book of the Apocrypha (decided at content review).
   const runsOn = (from, to) => !!to && (from.shelf === to.shelf || (from.shelf === 'ot' && to.shelf === 'nt'));
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   let LS = { rate: 1, voice: null, announce: true, wake: false };
-  let VOICES = [];
-  let voicesWait = null;
   let quietRoute = false; // the next route change follows the reading: do not move focus
-  const P = { open: false, playing: false, busy: false, code: null, ch: null, list: null, i: 0, queued: -1, token: 0, held: [], msg: '', sleepAt: 0, sleepTimer: null, lock: null, idleSince: 0 };
+  const P = { open: false, playing: false, busy: false, code: null, ch: null, list: null, i: 0, token: 0, msg: '', sleepAt: 0, sleepTimer: null, lock: null, idleSince: 0 };
   const PL = {}; // the player's elements
 
-  function localVoices() {
-    return canSpeak() ? speechSynthesis.getVoices().filter((v) => isLocalVoice(v) && englishVoice(v)) : [];
-  }
-  // Voices arrive late in some browsers. Wait up to two seconds for them.
-  function voicesReady() {
-    if (!canSpeak()) return Promise.resolve([]);
-    if (voicesWait) return voicesWait;
-    voicesWait = new Promise((resolve) => {
-      const done = () => { VOICES = localVoices(); resolve(VOICES); };
-      if (speechSynthesis.getVoices().length) { done(); return; }
-      const t = setTimeout(done, 2000);
-      speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); done(); }, { once: true });
-    });
-    return voicesWait;
-  }
-  function currentVoice() {
-    const lang = (navigator.language || 'en').toLowerCase().replace('_', '-');
-    return VOICES.find((v) => v.voiceURI === LS.voice)
-      || VOICES.find((v) => v.default) || VOICES.find((v) => v.lang.toLowerCase().replace('_', '-') === lang) || VOICES[0] || null;
-  }
+  // The device's own voice (Web Speech API).
+  // It speaks only with voices the device says are stored on it, in English. Online voices
+  // (Google's, Microsoft's "Online" voices, Android "network" voices) are never offered, and
+  // every utterance is given its voice, so the browser's default voice is never used.
+  // One verse is one utterance (Chrome stops long ones), and the next verse is queued while
+  // one is read, so phones read without a gap. Pause cancels and Play starts that verse again,
+  // because pause() and resume() are unreliable on Android.
+  //   available()         the device can speak at all
+  //   ready()             Promise of the stored English voices (they arrive late in some browsers)
+  //   voices(), current() the voices offered, and the one in use (LS.voice, or a sensible default)
+  //   unlock()            called inside the tap that starts reading (iPhone)
+  //   play(list, i, on)   read list[i], list[i+1]… in order; on.start(k), on.end(k), on.fail()
+  //   say(text, done)     one line on its own (the end of a shelf)
+  //   stop()              stop at once; no more events from what was playing
+  //   active()            sound is playing or queued
+  //   suspended()         the device paused it (an iPhone does when the screen locks)
+  //   onVoices(f)         the device's voices changed
+  const SpeechEngine = (() => {
+    const isLocalVoice = (v) => v.localService === true && !/online|network/i.test(v.name + ' ' + v.voiceURI) && !/^google/i.test(v.name);
+    const englishVoice = (v) => /^en([-_]|$)/i.test(v.lang || '');
+    const available = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+    let VOICES = [];
+    let waiting = null;
+    let token = 0;
+    let held = []; // utterances are held so the browser does not drop them before they end
+    let queued = -1;
+    const localVoices = () => (available() ? speechSynthesis.getVoices().filter((v) => isLocalVoice(v) && englishVoice(v)) : []);
+    // Wait up to two seconds for the voices.
+    function ready() {
+      if (!available()) return Promise.resolve([]);
+      if (waiting) return waiting;
+      waiting = new Promise((resolve) => {
+        const done = () => { VOICES = localVoices(); resolve(VOICES); };
+        if (speechSynthesis.getVoices().length) { done(); return; }
+        const t = setTimeout(done, 2000);
+        speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); done(); }, { once: true });
+      });
+      return waiting;
+    }
+    function current() {
+      const lang = (navigator.language || 'en').toLowerCase().replace('_', '-');
+      return VOICES.find((v) => v.voiceURI === LS.voice)
+        || VOICES.find((v) => v.default) || VOICES.find((v) => v.lang.toLowerCase().replace('_', '-') === lang) || VOICES[0] || null;
+    }
+    function utterance(text, voice) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = voice;
+      u.lang = voice.lang;
+      u.rate = LS.rate;
+      return u;
+    }
+    function play(list, i, on) {
+      speechSynthesis.cancel();
+      token += 1;
+      held = [];
+      queued = i - 1;
+      const tok = token;
+      const speak = (k) => {
+        queued = k;
+        const voice = current();
+        if (!list[k] || !voice) return;
+        const u = utterance(list[k].text, voice);
+        // Queue the next verse when one starts as well as when one ends: a device can miss an
+        // "ended" event, and the queue must still run one verse ahead, never two.
+        u.onstart = () => { if (tok === token) { on.start(k); ahead(k); } };
+        u.onend = () => { if (tok === token) { on.end(k); ahead(k + 1); } };
+        u.onerror = (e) => {
+          if (tok !== token || e.error === 'interrupted' || e.error === 'canceled') return;
+          on.fail();
+        };
+        held.push(u);
+        speechSynthesis.speak(u);
+      };
+      // Keep the verse being read (k) and the one after it with the device, queued in order
+      // from the last one queued, so no verse is ever passed over.
+      const ahead = (k) => { while (tok === token && queued < k + 1 && queued + 1 < list.length) speak(queued + 1); };
+      speak(i);
+      ahead(i);
+    }
+    function say(text, done) {
+      const voice = current();
+      token += 1;
+      if (!voice) { done(); return; }
+      const u = utterance(text, voice);
+      u.onend = done;
+      u.onerror = done;
+      held = [u];
+      speechSynthesis.speak(u);
+    }
+    // iPhone Safari speaks only when a tap starts it: start with a silent utterance in the tap itself.
+    function unlock() {
+      const voice = current();
+      if (!voice) return;
+      const u = new SpeechSynthesisUtterance('');
+      u.voice = voice;
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    }
+    function stop() {
+      token += 1;
+      try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+    return {
+      available, ready, current, unlock, play, say, stop,
+      voices: () => VOICES,
+      active: () => speechSynthesis.speaking || speechSynthesis.pending,
+      suspended: () => speechSynthesis.paused,
+      onVoices: (f) => speechSynthesis.addEventListener('voiceschanged', () => { VOICES = localVoices(); f(); }),
+    };
+  })();
+  const engine = SpeechEngine;
+
   function saveListen() { store.set(LISTEN_KEY, JSON.stringify(LS)); }
 
   function listenPlace() {
@@ -2041,51 +2125,31 @@
     P.lock = null;
   }
 
-  function utter(k, tok) {
+  // The engine started item k of the chapter.
+  function itemStarted(k) {
     const item = P.list[k];
-    const voice = currentVoice();
-    if (!item || !voice) return;
-    const u = new SpeechSynthesisUtterance(item.text);
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.rate = LS.rate;
-    u.onstart = () => {
-      if (tok !== P.token) return;
-      P.i = k;
-      P.idleSince = 0;
-      if (item.narr) {
-        const next = P.list.find((x) => !x.narr);
-        if (next) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + next.v);
-      } else store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + item.v);
-      // Fetch the next book while the end of this one is read.
-      const info = bookInfo(P.code);
-      if (P.ch === info.chapters && k >= P.list.length - 3) {
-        const nb = neighbour(info, P.ch, 1);
-        if (nb && runsOn(info, nb.info)) getBook(nb.info.code).catch(() => {});
-      }
-      paint();
-    };
-    u.onend = () => { if (tok === P.token) itemEnded(k); };
-    u.onerror = (e) => {
-      if (tok !== P.token || e.error === 'interrupted' || e.error === 'canceled') return;
-      interrupted();
-    };
-    P.held.push(u); // held so the browser does not drop it before it ends
-    P.queued = k;
-    speechSynthesis.speak(u);
+    P.i = k;
+    P.idleSince = 0;
+    if (item.narr) {
+      const next = P.list.find((x) => !x.narr);
+      if (next) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + next.v);
+    } else store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + item.v);
+    // Fetch the next book while the end of this one is read.
+    const info = bookInfo(P.code);
+    if (P.ch === info.chapters && k >= P.list.length - 3) {
+      const nb = neighbour(info, P.ch, 1);
+      if (nb && runsOn(info, nb.info)) getBook(nb.info.code).catch(() => {});
+    }
+    paint();
   }
 
   function speakFrom(i) {
-    speechSynthesis.cancel();
     P.token += 1;
-    P.held = [];
     P.i = i;
     P.msg = '';
     P.playing = true;
     P.idleSince = 0;
-    const tok = P.token;
-    utter(i, tok);
-    if (i + 1 < P.list.length) utter(i + 1, tok);
+    engine.play(P.list, i, { start: itemStarted, end: itemEnded, fail: interrupted });
     holdScreen();
     paint();
   }
@@ -2094,7 +2158,6 @@
     if (P.sleepAt && Date.now() >= P.sleepAt) { sleepEnded(); return; }
     if (k >= P.list.length - 1) { nextChapter(); return; }
     P.i = k + 1;
-    if (P.queued < k + 2 && k + 2 < P.list.length) utter(k + 2, P.token);
   }
 
   // Stopped by the device (a call, the screen locking, another app): the place is kept,
@@ -2103,7 +2166,7 @@
     P.token += 1;
     P.playing = false;
     P.busy = false;
-    try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    engine.stop();
     releaseScreen();
     paint();
     const place = listenPlace();
@@ -2147,20 +2210,10 @@
 
   function shelfEnded(shelf) {
     const message = fill(LN().shelfEnd, { shelf: B().shelves[shelf] });
-    const voice = currentVoice();
     P.token += 1;
     const tok = P.token;
     store.set(LISTEN_PLACE_KEY, null);
-    const finish = () => { if (tok === P.token) stopWith(message); };
-    if (!voice) { finish(); return; }
-    const u = new SpeechSynthesisUtterance(fill(LN().shelfEnd, { shelf: LN().shelfSpoken[shelf] }));
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.rate = LS.rate;
-    u.onend = finish;
-    u.onerror = finish;
-    P.held = [u];
-    speechSynthesis.speak(u);
+    engine.say(fill(LN().shelfEnd, { shelf: LN().shelfSpoken[shelf] }), () => { if (tok === P.token) stopWith(message); });
   }
 
   function sleepEnded() {
@@ -2177,19 +2230,9 @@
     announce(minutes ? fill(LN().sr.sleepOn, { n: minutes }) : LN().sr.sleepOff);
   }
 
-  // iPhone Safari speaks only when a tap starts it: start with a silent utterance in the tap itself.
-  function unlockSpeech() {
-    const voice = currentVoice();
-    if (!voice) return;
-    const u = new SpeechSynthesisUtterance('');
-    u.voice = voice;
-    u.volume = 0;
-    speechSynthesis.speak(u);
-  }
-
   // Start reading a chapter, from its beginning or from verse v.
   async function startListening(code, ch, v) {
-    unlockSpeech();
+    engine.unlock();
     P.open = true;
     P.msg = '';
     paint();
@@ -2211,7 +2254,7 @@
       return;
     }
     if (P.list) {
-      unlockSpeech();
+      engine.unlock();
       speakFrom(Math.min(P.i, P.list.length - 1));
       announce(fill(LN().sr.playing, { ref: itemRef(P.list[P.i]) }));
       return;
@@ -2313,16 +2356,16 @@
   }
 
   function fillVoices() {
-    const current = currentVoice();
-    PL.voice.replaceChildren(...VOICES.map((v) => h('option', { value: v.voiceURI }, v.name)));
+    const current = engine.current();
+    PL.voice.replaceChildren(...engine.voices().map((v) => h('option', { value: v.voiceURI }, v.name)));
     if (current) PL.voice.value = current.voiceURI;
   }
 
   // The Listen button on a chapter. With no voice stored on the device, a plain message instead.
   function listenSlot(info, ch) {
     const box = h('div', { class: 'listen-slot' });
-    if (!canSpeak()) { box.append(h('p', { class: 'hint' }, LN().noVoice)); return box; }
-    voicesReady().then((voices) => {
+    if (!engine.available()) { box.append(h('p', { class: 'hint' }, LN().noVoice)); return box; }
+    engine.ready().then((voices) => {
       if (!voices.length) { box.replaceChildren(h('p', { class: 'hint' }, LN().noVoice)); return; }
       const place = listenPlace();
       const here = place && place.code === info.code && place.ch === ch && place.v > 0;
@@ -2337,13 +2380,13 @@
   function listenContinue() {
     const box = h('span', { class: 'listen-continue' });
     const place = listenPlace();
-    if (!place || !canSpeak()) return box;
-    voicesReady().then((voices) => {
+    if (!place || !engine.available()) return box;
+    engine.ready().then((voices) => {
       if (!voices.length) return;
       box.append(h('button', {
         type: 'button', class: 'btn',
         onclick: () => {
-          unlockSpeech();
+          engine.unlock();
           quietRoute = true;
           location.hash = '#/bible/' + place.code + '/' + place.ch;
           startListening(place.code, place.ch, place.v);
@@ -2355,10 +2398,10 @@
 
   function initListen() {
     try { LS = Object.assign(LS, JSON.parse(store.get(LISTEN_KEY)) || {}); } catch (e) { /* defaults */ }
-    if (!canSpeak()) return;
+    if (!engine.available()) return;
     buildPlayer();
-    voicesReady().then(fillVoices);
-    speechSynthesis.addEventListener('voiceschanged', () => { VOICES = localVoices(); fillVoices(); });
+    engine.ready().then(fillVoices);
+    engine.onVoices(fillVoices);
     document.addEventListener('keydown', (e) => {
       if (!P.open || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target;
@@ -2375,13 +2418,13 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || !P.playing) return;
-      if (speechSynthesis.paused) { interrupted(); return; } // iPhone pauses speech when the screen locks
+      if (engine.suspended()) { interrupted(); return; } // iPhone pauses speech when the screen locks
       holdScreen();
     });
     // While the app is on screen: reading that stopped by itself shows "Continue from".
     setInterval(() => {
       if (!P.playing || P.busy || document.visibilityState !== 'visible') { P.idleSince = 0; return; }
-      if (speechSynthesis.speaking || speechSynthesis.pending) { P.idleSince = 0; return; }
+      if (engine.active()) { P.idleSince = 0; return; }
       if (!P.idleSince) { P.idleSince = Date.now(); return; }
       if (Date.now() - P.idleSince > 4000) interrupted();
     }, 2000);
