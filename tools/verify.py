@@ -214,6 +214,7 @@ for p in shipped:
         for target in re.findall(r"fetch\(([^)]*)\)", text):
             # Allowed: a quoted app path, the Bible book path built in getBook and keepWholeBible
             # (`url`, always 'bible/' + a book code), the Scripture file named in the language file,
+            # recorded chapters (`url`, always location.origin + '/audio-…', the same site),
             # and, in the service worker, the page's own request (the page only makes same-site requests).
             if not re.match(r"\s*('[a-z]+/|url$|url, \{ cache: 'reload' \}$|L\.meta\.scriptureFile$|event\.request$)", target):
                 problems.append(f"{p.name}: fetch of something that is not an app file: {target}")

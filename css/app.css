@@ -350,6 +350,7 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .player-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .player-ref { margin: 0; font-weight: 700; }
 .player-msg { margin: .35rem auto 0; font-weight: 600; }
+.player-device { margin: .25rem auto 0; }
 .player-controls { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .45rem; margin-top: .45rem; }
 .player-controls .btn { padding: .4rem .5rem; text-align: center; }
 .player-controls .btn:disabled { opacity: .45; cursor: default; }

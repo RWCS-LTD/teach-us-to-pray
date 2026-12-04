@@ -1890,7 +1890,7 @@
   // Revelation and after the last book of the Apocrypha (decided at content review).
   const runsOn = (from, to) => !!to && (from.shelf === to.shelf || (from.shelf === 'ot' && to.shelf === 'nt'));
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  let LS = { rate: 1, voice: null, announce: true, wake: false };
+  let LS = { rate: 1, voice: null, recorded: true, announce: true, wake: false };
   let quietRoute = false; // the next route change follows the reading: do not move focus
   const P = { open: false, playing: false, busy: false, code: null, ch: null, list: null, i: 0, token: 0, msg: '', sleepAt: 0, sleepTimer: null, lock: null, idleSince: 0 };
   const PL = {}; // the player's elements
@@ -2000,12 +2000,223 @@
     return {
       available, ready, current, unlock, play, say, stop,
       voices: () => VOICES,
-      active: () => speechSynthesis.speaking || speechSynthesis.pending,
-      suspended: () => speechSynthesis.paused,
-      onVoices: (f) => speechSynthesis.addEventListener('voiceschanged', () => { VOICES = localVoices(); f(); }),
+      active: () => available() && (speechSynthesis.speaking || speechSynthesis.pending),
+      suspended: () => available() && speechSynthesis.paused,
+      onVoices: (f) => { if (available()) speechSynthesis.addEventListener('voiceschanged', () => { VOICES = localVoices(); f(); }); },
     };
   })();
-  const engine = SpeechEngine;
+
+  // The recorded voice: one file per chapter, made from the same Bible text the app shows,
+  // with the time each verse starts. The files are on the same website as the app, in
+  // /audio-ot1/, /audio-ot2/, /audio-nt/ and /audio-ap/. Each chapter comes with a hash of the
+  // words it was made from; a chapter whose file is missing, cannot be reached, or was made
+  // from other words than the ones on screen is read by the device's voice instead.
+  //   chapter(code, ch, items)  Promise of the recording of this exact text, or null
+  //   play(rec, list, i, on)    as SpeechEngine.play; on.broken(k) if the file fails mid-way
+  const RecordedEngine = (() => {
+    const OT2_FROM = '1CH'; // the Old Testament is in two folders: Genesis–2 Kings, 1 Chronicles–Malachi
+    const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+    const available = () => typeof Audio !== 'undefined' && !!(window.crypto && crypto.subtle);
+    const found = new Map(); // "CODE/ch" -> Promise of the chapter's JSON (failures are not kept)
+    let el = null;
+    let on = null;
+    let list = null;
+    let times = [];
+    let k = -1;
+    let loading = false;
+    let ours = false; // the last pause was the app's, not the device's (its event comes later)
+    let src = '';
+    function base(code) {
+      const info = bookInfo(code);
+      let part = info.shelf;
+      if (part === 'ot') part = IDX.books.indexOf(info) < IDX.books.indexOf(bookInfo(OT2_FROM)) ? 'ot1' : 'ot2';
+      return location.origin + '/audio-' + part + '/';
+    }
+    async function textHash(items) {
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(items.map((x) => x.text).join('\n')));
+      return Array.from(new Uint8Array(d).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    function json(code, ch) {
+      const key = code + '/' + ch;
+      if (!found.has(key)) {
+        const url = base(code) + key + '.json';
+        const p = fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => { found.delete(key); return null; });
+        found.set(key, p);
+      }
+      return found.get(key);
+    }
+    async function chapter(code, ch, items) {
+      if (!available() || !items) return null;
+      const j = await json(code, ch);
+      if (!j || !Array.isArray(j.items) || j.items.length !== items.length || j.items.some((x, n) => x.v !== items[n].v)) return null;
+      if (j.hash !== await textHash(items)) return null;
+      return { src: base(code) + code + '/' + ch + '.m4a', times: j.items.map((x) => x.start), items };
+    }
+    // The next chapter's file is fetched before this one ends, so the change works with the screen locked.
+    function warm(code, ch) {
+      if (!available()) return;
+      const url = base(code) + code + '/' + ch + '.m4a';
+      json(code, ch).then((j) => { if (j) fetch(url).catch(() => {}); });
+    }
+    function quiet() {
+      on = null;
+      loading = false;
+      if (el && !el.paused) { ours = true; el.pause(); }
+    }
+    function tick() {
+      if (!on || loading) return;
+      const t = el.currentTime + 0.05;
+      let j = k;
+      while (j + 1 < list.length && times[j + 1] <= t) j += 1;
+      const cb = on;
+      for (let m = k; m < j; m += 1) { cb.end(m); if (on !== cb) return; }
+      if (j !== k) { k = j; cb.start(j); }
+    }
+    function media() {
+      if (el) return el;
+      el = new Audio();
+      el.preload = 'auto';
+      el.addEventListener('timeupdate', tick);
+      el.addEventListener('playing', () => { loading = false; });
+      el.addEventListener('ended', () => {
+        if (!on) return;
+        const cb = on;
+        tick();
+        if (on !== cb) return;
+        on = null;
+        cb.end(list.length - 1);
+      });
+      el.addEventListener('pause', () => {
+        // A pause event can arrive after the app has already called play() again: then it is not paused.
+        if (ours || !on || loading || el.ended || !el.paused) return;
+        const cb = on;
+        on = null;
+        cb.fail(); // paused by the device: a call, headphones taken out, another app
+      });
+      el.addEventListener('error', () => {
+        if (!on || el.src !== src) return;
+        const cb = on;
+        const at = Math.max(k, 0);
+        on = null;
+        loading = false;
+        cb.broken(at);
+      });
+      // While the app is on screen, follow the reading more closely than timeupdate does.
+      setInterval(() => { if (on && !el.paused && document.visibilityState === 'visible') tick(); }, 100);
+      return el;
+    }
+    // iPhone plays sound only when a tap starts it: play a silent clip in the tap itself.
+    function unlock() {
+      if (!available()) return;
+      const a = media();
+      if (!a.paused) return;
+      if (!a.src) { src = SILENT; a.src = SILENT; }
+      a.muted = true;
+      a.play().then(() => { if (!on) { ours = true; a.pause(); } }).catch(() => {}).finally(() => { a.muted = false; });
+    }
+    function play(rec, lst, i, cb) {
+      const a = media();
+      quiet();
+      list = lst;
+      times = lst.map((x) => rec.times[rec.items.indexOf(x)]);
+      k = i;
+      on = cb;
+      loading = true;
+      const at = times[i] || 0;
+      if (src !== rec.src) { src = rec.src; a.src = rec.src; }
+      a.playbackRate = LS.rate;
+      const go = () => {
+        if (on !== cb) return;
+        try { a.currentTime = at; } catch (e) { /* set when it can */ }
+        a.playbackRate = LS.rate;
+        a.muted = false;
+        ours = false;
+        a.play().then(() => { if (on === cb) { loading = false; cb.start(i); } }).catch(() => {
+          if (on !== cb) return;
+          on = null;
+          loading = false;
+          cb.fail();
+        });
+      };
+      if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
+    }
+    // One recorded line on its own (the end of a shelf); false if there is none.
+    function say(shelf, done) {
+      if (!available()) return false;
+      const a = media();
+      quiet();
+      const cb = { end: done, start() {}, fail: done, broken: done };
+      list = [{}];
+      times = [0];
+      k = 0;
+      on = cb;
+      src = location.origin + '/audio-' + shelf + '/end/' + shelf + '.m4a';
+      a.src = src;
+      a.playbackRate = LS.rate;
+      ours = false;
+      a.play().catch(() => { if (on === cb) { on = null; done(); } });
+      return true;
+    }
+    return {
+      available, chapter, warm, unlock, play, say,
+      stop: quiet,
+      active: () => !!on && (loading || (el && !el.paused)),
+    };
+  })();
+
+  // The engine the player uses: the recorded voice when this chapter has a recording of the
+  // same words, otherwise the device's voice. LS.recorded is false only when the person chose
+  // a device voice in Settings.
+  const engine = (() => {
+    let mode = 'recorded';
+    let seq = 0;
+    let pending = false;
+    const wantRecorded = () => LS.recorded !== false && RecordedEngine.available();
+    function bySpeech(list, i, on) {
+      mode = 'speech';
+      if (!SpeechEngine.available() || !SpeechEngine.current()) { on.none(); return; }
+      SpeechEngine.play(list, i, on);
+    }
+    function play(list, i, on) {
+      seq += 1;
+      const tok = seq;
+      RecordedEngine.stop();
+      SpeechEngine.stop();
+      if (!wantRecorded()) { pending = false; bySpeech(list, i, on); return; }
+      pending = true;
+      RecordedEngine.chapter(P.code, P.ch, LISTEN_CHAPTERS.get(P.code + '/' + P.ch)).then((rec) => {
+        if (tok !== seq) return;
+        pending = false;
+        if (!rec) { bySpeech(list, i, on); paint(); return; }
+        mode = 'recorded';
+        RecordedEngine.play(rec, list, i, Object.assign({}, on, {
+          broken: (k) => { if (tok === seq) { bySpeech(list, k, on); paint(); } },
+        }));
+        paint();
+      });
+    }
+    function say(text, done, shelf) {
+      seq += 1;
+      pending = false;
+      if (mode === 'recorded' && wantRecorded() && RecordedEngine.say(shelf, done)) return;
+      if (SpeechEngine.available()) SpeechEngine.say(text, done); else done();
+    }
+    return {
+      available: () => SpeechEngine.available() || RecordedEngine.available(),
+      ready: () => SpeechEngine.ready(),
+      current: () => SpeechEngine.current(),
+      voices: () => SpeechEngine.voices(),
+      onVoices: (f) => SpeechEngine.onVoices(f),
+      recorded: () => RecordedEngine.available(),
+      deviceVoice: () => mode === 'speech' && wantRecorded(), // a chapter with no recording, read by the device instead
+      warm: (code, ch) => { if (wantRecorded()) RecordedEngine.warm(code, ch); },
+      unlock() { if (wantRecorded()) RecordedEngine.unlock(); if (SpeechEngine.available()) SpeechEngine.unlock(); },
+      play, say,
+      stop() { seq += 1; pending = false; RecordedEngine.stop(); SpeechEngine.stop(); },
+      active: () => pending || (mode === 'recorded' ? RecordedEngine.active() : SpeechEngine.active()),
+      suspended: () => mode === 'speech' && SpeechEngine.suspended(),
+    };
+  })();
 
   function saveListen() { store.set(LISTEN_KEY, JSON.stringify(LS)); }
 
@@ -2106,6 +2317,8 @@
       : place ? fill(LN().continueFrom, { ref: place.ref }) : '';
     PL.msg.textContent = P.msg;
     PL.msg.hidden = !P.msg;
+    PL.device.hidden = !(P.playing && engine.deviceVoice());
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = P.playing ? 'playing' : 'paused';
     PL.prev.disabled = !P.list;
     PL.next.disabled = !P.list;
     if (PL.wake) PL.wake.setAttribute('aria-pressed', LS.wake ? 'true' : 'false');
@@ -2134,11 +2347,17 @@
       const next = P.list.find((x) => !x.narr);
       if (next) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + next.v);
     } else store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + item.v);
-    // Fetch the next book while the end of this one is read.
+    // Fetch the next book, and the next chapter's recording, while the end of this one is read.
     const info = bookInfo(P.code);
-    if (P.ch === info.chapters && k >= P.list.length - 3) {
+    if (k >= P.list.length - 3) {
       const nb = neighbour(info, P.ch, 1);
-      if (nb && runsOn(info, nb.info)) getBook(nb.info.code).catch(() => {});
+      if (nb && runsOn(info, nb.info)) {
+        if (P.ch === info.chapters) getBook(nb.info.code).catch(() => {});
+        engine.warm(nb.info.code, nb.ch);
+      }
+    }
+    if (navigator.mediaSession && window.MediaMetadata) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: itemRef(item.narr ? null : item), artist: L.app.name, artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (e) { /* ignore */ }
     }
     paint();
   }
@@ -2149,7 +2368,7 @@
     P.msg = '';
     P.playing = true;
     P.idleSince = 0;
-    engine.play(P.list, i, { start: itemStarted, end: itemEnded, fail: interrupted });
+    engine.play(P.list, i, { start: itemStarted, end: itemEnded, fail: interrupted, none: () => stopWith(LN().noVoice) });
     holdScreen();
     paint();
   }
@@ -2213,7 +2432,7 @@
     P.token += 1;
     const tok = P.token;
     store.set(LISTEN_PLACE_KEY, null);
-    engine.say(fill(LN().shelfEnd, { shelf: LN().shelfSpoken[shelf] }), () => { if (tok === P.token) stopWith(message); });
+    engine.say(fill(LN().shelfEnd, { shelf: LN().shelfSpoken[shelf] }), () => { if (tok === P.token) stopWith(message); }, shelf);
   }
 
   function sleepEnded() {
@@ -2307,6 +2526,7 @@
     PL.live = h('p', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite' });
     PL.ref = h('p', { class: 'player-ref' });
     PL.msg = h('p', { class: 'player-msg', hidden: true });
+    PL.device = h('p', { class: 'hint player-device', hidden: true }, LN().deviceVoice);
     PL.play = h('button', { type: 'button', class: 'btn primary player-play', onclick: togglePlay }, LN().play);
     PL.prev = h('button', { type: 'button', class: 'btn', onclick: () => stepVerse(-1) }, LN().prev);
     PL.next = h('button', { type: 'button', class: 'btn', onclick: () => stepVerse(1) }, LN().next);
@@ -2317,7 +2537,11 @@
     PL.speed.value = String(LS.rate);
     PL.voice = h('select', {
       id: 'listen-voice',
-      onchange: (e) => { LS.voice = e.target.value; saveListen(); if (P.playing) speakFrom(P.i); },
+      onchange: (e) => {
+        if (e.target.value === RECORDED) LS.recorded = true; else { LS.recorded = false; LS.voice = e.target.value; }
+        saveListen();
+        if (P.playing) speakFrom(P.i);
+      },
     });
     PL.sleep = h('select', { id: 'listen-sleep', onchange: (e) => setSleep(parseInt(e.target.value, 10)) },
       h('option', { value: '0' }, LN().sleepOff),
@@ -2340,6 +2564,7 @@
       h('div', { class: 'player-top' }, PL.ref,
         h('button', { type: 'button', class: 'btn small player-close', onclick: closePlayer }, LN().close)),
       PL.msg,
+      PL.device,
       h('div', { class: 'player-controls' }, PL.prev, PL.play, PL.next),
       h('details', { class: 'player-more' },
         h('summary', null, LN().settings),
@@ -2355,10 +2580,14 @@
     if (window.ResizeObserver) new ResizeObserver(() => { if (P.open) document.documentElement.style.setProperty('--player-h', PL.bar.offsetHeight + 'px'); }).observe(PL.bar);
   }
 
+  // The recorded voice first, then the voices stored on the device.
+  const RECORDED = 'recorded';
   function fillVoices() {
     const current = engine.current();
-    PL.voice.replaceChildren(...engine.voices().map((v) => h('option', { value: v.voiceURI }, v.name)));
-    if (current) PL.voice.value = current.voiceURI;
+    PL.voice.replaceChildren(...(engine.recorded() ? [h('option', { value: RECORDED }, LN().recordedVoice)] : []),
+      ...engine.voices().map((v) => h('option', { value: v.voiceURI }, v.name)));
+    if (engine.recorded() && LS.recorded !== false) PL.voice.value = RECORDED;
+    else if (current) PL.voice.value = current.voiceURI;
   }
 
   // The Listen button on a chapter. With no voice stored on the device, a plain message instead.
@@ -2366,7 +2595,7 @@
     const box = h('div', { class: 'listen-slot' });
     if (!engine.available()) { box.append(h('p', { class: 'hint' }, LN().noVoice)); return box; }
     engine.ready().then((voices) => {
-      if (!voices.length) { box.replaceChildren(h('p', { class: 'hint' }, LN().noVoice)); return; }
+      if (!voices.length && !engine.recorded()) { box.replaceChildren(h('p', { class: 'hint' }, LN().noVoice)); return; }
       const place = listenPlace();
       const here = place && place.code === info.code && place.ch === ch && place.v > 0;
       box.replaceChildren(h('div', { class: 'actions listen-actions' },
@@ -2382,7 +2611,7 @@
     const place = listenPlace();
     if (!place || !engine.available()) return box;
     engine.ready().then((voices) => {
-      if (!voices.length) return;
+      if (!voices.length && !engine.recorded()) return;
       box.append(h('button', {
         type: 'button', class: 'btn',
         onclick: () => {
@@ -2400,8 +2629,18 @@
     try { LS = Object.assign(LS, JSON.parse(store.get(LISTEN_KEY)) || {}); } catch (e) { /* defaults */ }
     if (!engine.available()) return;
     buildPlayer();
+    fillVoices();
     engine.ready().then(fillVoices);
     engine.onVoices(fillVoices);
+    // Lock-screen, headphone and car buttons.
+    if (navigator.mediaSession) {
+      const act = (name, f) => { try { navigator.mediaSession.setActionHandler(name, f); } catch (e) { /* not offered here */ } };
+      act('play', () => { if (!P.playing) togglePlay(); });
+      act('pause', () => { if (P.playing) togglePlay(); });
+      act('stop', () => { if (P.playing) togglePlay(); });
+      act('previoustrack', () => stepVerse(-1));
+      act('nexttrack', () => stepVerse(1));
+    }
     document.addEventListener('keydown', (e) => {
       if (!P.open || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const t = e.target;

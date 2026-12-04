@@ -680,12 +680,12 @@
     "privacyHeading": "Privacy",
     "privacy": [
       "The app never sends anything about you. It has no accounts, cookies or analytics, and it uses no other website. The only things it downloads are its own files, including each book of the Bible the first time you open it, and each book's cross-references the first time you open them, from the same place the app comes from.",
-      "The website that hosts the app can see which books and cross-reference files are opened, as with any website. It cannot see your notes or prayers.",
+      "The website that hosts the app can see which books and cross-reference files are opened, and which chapters are played with the recorded voice, as with any website. It cannot see your notes or prayers.",
       "Your words leave the app only if you choose to send them yourself. \"Copy\" puts them on your clipboard. \"Share\" hands them to the app you pick on your own device. \"Save as a file\" puts a text file in your downloads. \"Print\" sends them to your printer.",
       "Your prayer words are not kept after you close the app unless you turn on \"Keep my draft on this device\". If you do, your words are stored only in this browser, and \"Erase my words\" removes them. Erasing does not remove files you saved or copies you shared.",
       "While you pray by yourself, your words are also kept for this visit only, in this browser tab, so that they are not lost if you open a chapter of the Bible or your phone closes the tab in the background. They are erased when you close the tab. Nothing is kept beyond the visit unless you turn on \"Keep my draft on this device\". Words typed in \"Share Jesus\" are never stored.",
       "Bible study remembers the last chapter you read, where listening stopped, and a few choices, such as hiding the translators' notes and the speed, voice, chapter announcements and Keep screen on setting for Listen, on this device only, so you can carry on where you left off. Books you open are kept on this device so you can read them offline. It also notes which edition of the Bible those books were last checked against, so that after an update it can replace any older copy. None of this is ever sent anywhere.",
-      "Listen uses only voices stored on your device, so your device speaks the words itself and nothing is sent anywhere. It never uses online voices, such as Google's or Microsoft's online voices. The app only offers voices your device says are stored on it. On some Android phones the speech engine belongs to the phone, and the app cannot see inside it. If your device has no stored voice, the app says so and does not show the player.",
+      "Listen plays a recorded voice, made with a computer voice (Kokoro) from the same Bible text the app shows. Each chapter's recording is fetched from the website that hosts the app when you play it; nothing about you is sent with it. If a chapter's recording cannot be reached, for example when you are offline, or was made from different words than the ones on screen, that chapter is read by a voice stored on your device instead, and the player says so. You can also choose a device voice in Settings. Listen never uses online voices on your device, such as Google's or Microsoft's online voices. The app only offers voices your device says are stored on it. On some Android phones the speech engine belongs to the phone, and the app cannot see inside it. If your device has no stored voice and the recording cannot be reached, the app says so.",
       "My study keeps your notes and bookmarks in this browser on this device only, and only because you wrote them. They are never sent anywhere. A backup file contains your notes as readable text, so take care where you send it.",
       "While you write a note, it is kept for this visit only, in this browser tab, so that it is not lost if your phone closes the tab in the background. It is erased when you save or cancel the note, or close the tab."
     ],
@@ -722,7 +722,7 @@
       "\"Share Jesus\" helps a believer guide someone who is ready to turn to Jesus. It shows Scripture, asks a few questions, and ends with a prayer in that person's own words, said aloud phrase by phrase. The app never writes the prayer, never says that saying it saves anyone, and never keeps their words on the device.",
       "Bible study has the whole World English Bible, with the Apocrypha on its own shelf. You can go to any chapter, search, and read offline. Each chapter has its own link, so you can open the same place on another device.",
       "My study lets you bookmark verses in six colours you can name, write notes that link to passages and to each other, and save a backup file. Under any verse in the 66 books, you can open cross-references from the Treasury of Scripture Knowledge.",
-      "Listen reads any chapter aloud with a voice stored on your device, verse after verse, chapter after chapter and book after book, until you stop it. It reads the words of Scripture and the Psalm titles. It does not read verse numbers, translators' notes, cross-references or other headings. It says the book and chapter before each chapter unless you turn that off."
+      "Listen reads any chapter aloud with a recorded voice, verse after verse, chapter after chapter and book after book, until you stop it. It reads the words of Scripture and the Psalm titles. It does not read verse numbers, translators' notes, cross-references or other headings. It says the book and chapter before each chapter unless you turn that off."
     ]
   },
   "bible": {
@@ -882,6 +882,8 @@
     ],
     "speedLabel": "{n}×",
     "voice": "Voice",
+    "recordedVoice": "Recorded voice",
+    "deviceVoice": "This chapter is read by your device's voice.",
     "sleep": "Sleep timer",
     "sleepOff": "Off",
     "sleepMinutes": [
@@ -898,7 +900,7 @@
     "close": "Close",
     "reading": "Reading {ref}",
     "continueFrom": "Continue from {ref}",
-    "phoneLine": "On most phones, reading stops when the screen locks or you switch apps. Your place is kept.",
+    "phoneLine": "The recorded voice keeps reading when the screen locks. Your device's voice stops on most phones when the screen locks or you switch apps. Your place is kept.",
     "keys": "Keys: Space plays or pauses. The left and right arrows go to the previous or next verse.",
     "noVoice": "Listening needs a voice stored on this device, and none was found. This app never uses online voices. You may be able to add a voice in your device's speech or accessibility settings.",
     "notHere": "Reading stopped: {book} is not on this device yet. Connect to the internet once to open it.",
