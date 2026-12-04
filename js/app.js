@@ -2265,11 +2265,11 @@
       if (!window.caches || !(await caches.has(KEPT))) return out;
       const cache = await caches.open(KEPT);
       for (const req of await cache.keys()) {
-        const m = new URL(req.url).pathname.match(/^\/audio-([a-z0-9]+)\/([A-Z0-9]+)\/\d+\.m4a$/);
+        const m = new URL(req.url).pathname.match(/^\/audio-([a-z0-9]+)\/(.+)$/);
         if (!m) continue;
         const shelf = m[1].startsWith('ot') ? 'ot' : m[1];
         if (!out[shelf]) continue;
-        out[shelf].n += 1;
+        if (/^[A-Z0-9]+\/\d+\.m4a$/.test(m[2])) out[shelf].n += 1;
         const res = await cache.match(req);
         const len = res && parseInt(res.headers.get('content-length'), 10);
         out[shelf].bytes += len > 0 ? len : 0;
