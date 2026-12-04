@@ -1802,8 +1802,67 @@
     if (window.caches) check();
     return {
       title: O().heading,
-      nodes: [h('h1', null, O().heading), h('p', null, O().intro), list, actions, status, h('p', { class: 'hint' }, T().keepSafe)],
+      nodes: [h('h1', null, O().heading), h('p', null, O().intro), list, actions, status,
+        RecordedEngine.available() && window.caches && audioSection(row), h('p', { class: 'hint' }, T().keepSafe)].filter(Boolean),
     };
+  }
+
+  // The recorded voice for Listen: kept one shelf at a time, because it is large. Without it,
+  // Listen plays over the internet, and offline it reads with the device's own voice.
+  const sizeText = (bytes) => (bytes >= 1e9 ? fill(O().gb, { n: (bytes / 1e9).toFixed(1) }) : fill(O().mb, { n: String(Math.max(1, Math.round(bytes / 1e6))) }));
+  function audioSection(row) {
+    const R = RecordedEngine;
+    const shelves = ['ot', 'nt', 'ap'];
+    const name = (s) => LN().shelfSpoken[s];
+    const chaptersIn = (s) => IDX.books.filter((b) => b.shelf === s).reduce((n, b) => n + b.chapters, 0);
+    const list = h('ul', { class: 'offline-status' });
+    const actions = h('div', { class: 'offline-actions' });
+    const status = h('p', { class: 'status', role: 'status' });
+    const space = h('p', { class: 'hint' });
+    const check = async () => {
+      const kept = await R.keptStatus();
+      const sizes = {};
+      await Promise.all(shelves.map(async (s) => { try { sizes[s] = await R.shelfBytes(s); } catch (e) { sizes[s] = null; } }));
+      let free = null;
+      try { const e = await navigator.storage.estimate(); if (e.quota) free = Math.max(0, e.quota - (e.usage || 0)); } catch (e) { /* not offered here */ }
+      list.replaceChildren(...shelves.map((s) => {
+        const total = chaptersIn(s);
+        const n = Math.min(kept[s].n, total);
+        return row(name(s), n >= total, n >= total ? O().here : n ? fill(O().audioPartial, { n, total }) : O().notYet);
+      }));
+      space.textContent = free != null ? fill(O().audioSpace, { size: sizeText(free) }) : '';
+      const busy = () => actions.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      actions.replaceChildren(...shelves.flatMap((s) => {
+        const out = [];
+        if (kept[s].n < chaptersIn(s)) {
+          out.push(h('button', {
+            type: 'button', class: 'btn',
+            onclick: async () => {
+              busy();
+              await askToKeep();
+              try {
+                await R.keepShelf(s, (n, total) => { status.textContent = fill(O().audioDownloading, { shelf: name(s), n, total }); });
+                status.textContent = '';
+              } catch (e) { status.textContent = O().audioStopped; }
+              check();
+            },
+          }, fill(O().audioKeep, { shelf: name(s) })));
+          if (sizes[s]) {
+            const need = Math.max(0, sizes[s].bytes - kept[s].bytes);
+            out.push(h('p', { class: 'hint' }, fill(O().audioSize, { size: sizeText(need) }) + (free != null && need > free ? ' ' + O().audioTooBig : '')));
+          }
+        }
+        if (kept[s].n > 0) {
+          out.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => { busy(); await R.removeShelf(s); check(); } },
+            fill(O().audioRemove, { shelf: name(s) })));
+        }
+        return out;
+      }));
+      if (shelves.some((s) => !sizes[s])) actions.append(h('p', { class: 'hint' }, O().audioNoSizes));
+    };
+    check();
+    return h('section', { class: 'offline-audio', 'aria-labelledby': 'audio-heading' },
+      h('h2', { id: 'audio-heading' }, O().audioHeading), h('p', null, O().audioIntro), list, actions, status, space);
   }
 
   /* ---------- router ---------- */
@@ -2015,6 +2074,8 @@
   //   play(rec, list, i, on)    as SpeechEngine.play; on.broken(k) if the file fails mid-way
   const RecordedEngine = (() => {
     const OT2_FROM = '1CH'; // the Old Testament is in two folders: Genesis–2 Kings, 1 Chronicles–Malachi
+    // Recordings kept for offline use (Use offline › The recorded voice), played from here first.
+    const KEPT = 'teach-us-to-pray-audio-am_michael';
     const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
     const available = () => typeof Audio !== 'undefined' && !!(window.crypto && crypto.subtle);
     const found = new Map(); // "CODE/ch" -> Promise of the chapter's JSON (failures are not kept)
@@ -2026,11 +2087,17 @@
     let loading = false;
     let ours = false; // the last pause was the app's, not the device's (its event comes later)
     let src = '';
-    function base(code) {
+    let blob = ''; // the object URL of a kept recording being played
+    function part(code) {
       const info = bookInfo(code);
-      let part = info.shelf;
-      if (part === 'ot') part = IDX.books.indexOf(info) < IDX.books.indexOf(bookInfo(OT2_FROM)) ? 'ot1' : 'ot2';
-      return location.origin + '/audio-' + part + '/';
+      if (info.shelf !== 'ot') return info.shelf;
+      return IDX.books.indexOf(info) < IDX.books.indexOf(bookInfo(OT2_FROM)) ? 'ot1' : 'ot2';
+    }
+    const folder = (name) => location.origin + '/audio-' + name + '/';
+    const base = (code) => folder(part(code));
+    const parts = (shelf) => (shelf === 'ot' ? ['ot1', 'ot2'] : [shelf]);
+    async function kept(url) {
+      try { return window.caches ? await caches.match(url, { cacheName: KEPT }) : null; } catch (e) { return null; }
     }
     async function textHash(items) {
       const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(items.map((x) => x.text).join('\n')));
@@ -2040,7 +2107,7 @@
       const key = code + '/' + ch;
       if (!found.has(key)) {
         const url = base(code) + key + '.json';
-        const p = fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => { found.delete(key); return null; });
+        const p = kept(url).then((hit) => hit || fetch(url)).then((r) => (r.ok ? r.json() : null)).catch(() => { found.delete(key); return null; });
         found.set(key, p);
       }
       return found.get(key);
@@ -2052,11 +2119,17 @@
       if (j.hash !== await textHash(items)) return null;
       return { src: base(code) + code + '/' + ch + '.m4a', times: j.items.map((x) => x.start), items };
     }
+    // A kept recording plays from this device; otherwise from the website.
+    async function source(url) {
+      const hit = await kept(url);
+      if (!hit) return url;
+      try { return URL.createObjectURL(await hit.blob()); } catch (e) { return url; }
+    }
     // The next chapter's file is fetched before this one ends, so the change works with the screen locked.
     function warm(code, ch) {
       if (!available()) return;
       const url = base(code) + code + '/' + ch + '.m4a';
-      json(code, ch).then((j) => { if (j) fetch(url).catch(() => {}); });
+      json(code, ch).then(async (j) => { if (j && !(await kept(url))) fetch(url).catch(() => {}); });
     }
     function quiet() {
       on = null;
@@ -2094,7 +2167,7 @@
         cb.fail(); // paused by the device: a call, headphones taken out, another app
       });
       el.addEventListener('error', () => {
-        if (!on || el.src !== src) return;
+        if (!on || src === SILENT) return;
         const cb = on;
         const at = Math.max(k, 0);
         on = null;
@@ -2114,16 +2187,25 @@
       a.muted = true;
       a.play().then(() => { if (!on) { ours = true; a.pause(); } }).catch(() => {}).finally(() => { a.muted = false; });
     }
-    function play(rec, lst, i, cb) {
+    async function play(rec, lst, i, cb) {
       const a = media();
       quiet();
+      on = cb;
+      loading = true;
+      const want = rec.src === src.split('#')[0] ? null : await source(rec.src);
+      if (on !== cb) { if (want && want.startsWith('blob:')) URL.revokeObjectURL(want); return; }
       list = lst;
       times = lst.map((x) => rec.times[rec.items.indexOf(x)]);
       k = i;
       on = cb;
       loading = true;
       const at = times[i] || 0;
-      if (src !== rec.src) { src = rec.src; a.src = rec.src; }
+      if (want) {
+        if (blob) URL.revokeObjectURL(blob);
+        blob = want.startsWith('blob:') ? want : '';
+        src = rec.src;
+        a.src = want;
+      }
       a.playbackRate = LS.rate;
       const go = () => {
         if (on !== cb) return;
@@ -2150,15 +2232,85 @@
       times = [0];
       k = 0;
       on = cb;
-      src = location.origin + '/audio-' + shelf + '/end/' + shelf + '.m4a';
-      a.src = src;
-      a.playbackRate = LS.rate;
-      ours = false;
-      a.play().catch(() => { if (on === cb) { on = null; done(); } });
+      const url = folder(shelf) + 'end/' + shelf + '.m4a';
+      source(url).then((want) => {
+        if (on !== cb) return;
+        if (blob) URL.revokeObjectURL(blob);
+        blob = want.startsWith('blob:') ? want : '';
+        src = url;
+        a.src = want;
+        a.playbackRate = LS.rate;
+        ours = false;
+        a.play().catch(() => { if (on === cb) { on = null; done(); } });
+      });
       return true;
     }
+
+    // ----- Keeping recordings on this device, one shelf at a time -----
+    // Each audio folder has index.json: { files: { "GEN/1.m4a": bytes, "GEN/1.json": bytes, "end/nt.m4a": bytes … } }.
+    async function shelfIndex(shelf) {
+      const files = [];
+      for (const name of parts(shelf)) {
+        const url = folder(name) + 'index.json';
+        const r = await fetch(url, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('index');
+        const j = await r.json();
+        for (const [f, bytes] of Object.entries(j.files || {})) files.push({ url: folder(name) + f, bytes });
+      }
+      return files;
+    }
+    // What is kept: per shelf, chapters kept and bytes kept.
+    async function keptStatus() {
+      const out = { ot: { n: 0, bytes: 0 }, nt: { n: 0, bytes: 0 }, ap: { n: 0, bytes: 0 } };
+      if (!window.caches || !(await caches.has(KEPT))) return out;
+      const cache = await caches.open(KEPT);
+      for (const req of await cache.keys()) {
+        const m = new URL(req.url).pathname.match(/^\/audio-([a-z0-9]+)\/([A-Z0-9]+)\/\d+\.m4a$/);
+        if (!m) continue;
+        const shelf = m[1].startsWith('ot') ? 'ot' : m[1];
+        if (!out[shelf]) continue;
+        out[shelf].n += 1;
+        const res = await cache.match(req);
+        const len = res && parseInt(res.headers.get('content-length'), 10);
+        out[shelf].bytes += len > 0 ? len : 0;
+      }
+      return out;
+    }
+    let keeping = false;
+    // Download every recording of a shelf that is not kept yet. progress(n, total).
+    async function keepShelf(shelf, progress) {
+      if (keeping) return false;
+      keeping = true;
+      try {
+        const files = await shelfIndex(shelf);
+        const cache = await caches.open(KEPT);
+        let n = 0;
+        for (const f of files) {
+          if (!(await cache.match(f.url))) {
+            const { url } = f;
+            const r = await fetch(url, { cache: 'no-cache' });
+            if (!r.ok) throw new Error('download');
+            await cache.put(url, r);
+          }
+          n += 1;
+          progress(n, files.length);
+        }
+        return true;
+      } finally { keeping = false; }
+    }
+    async function removeShelf(shelf) {
+      if (!window.caches || !(await caches.has(KEPT))) return;
+      const cache = await caches.open(KEPT);
+      const mine = parts(shelf).map(folder);
+      for (const req of await cache.keys()) if (mine.some((f) => req.url.startsWith(f))) await cache.delete(req);
+    }
+    async function shelfBytes(shelf) {
+      const files = await shelfIndex(shelf);
+      return { bytes: files.reduce((n, f) => n + f.bytes, 0), chapters: files.filter((f) => /\/\d+\.m4a$/.test(f.url)).length };
+    }
     return {
-      available, chapter, warm, unlock, play, say,
+      available, chapter, warm, unlock, play, say, keptStatus, keepShelf, removeShelf, shelfBytes,
+      keeping: () => keeping,
       stop: quiet,
       active: () => !!on && (loading || (el && !el.paused)),
     };

@@ -32,7 +32,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE && n !== BIBLE && n !== TSK).map((n) => caches.delete(n))))
+      .then((names) => Promise.all(names.filter((n) => n !== CACHE && n !== BIBLE && n !== TSK && !n.startsWith('teach-us-to-pray-audio-')).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
@@ -40,7 +40,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   // Recorded chapters (/audio-ot1/, /audio-nt/ …) go straight to the network, with the
-  // browser's own handling of partial (Range) requests. They are not kept here.
+  // browser's own handling of partial (Range) requests. Recordings kept for offline use are in
+  // their own cache (teach-us-to-pray-audio-…), which the page reads itself and which is never
+  // deleted here.
   if (/^\/audio-[a-z0-9]+\//.test(new URL(event.request.url).pathname)) return;
   // The app asks for a book with 'reload' when the copy kept here is not the current edition.
   if (event.request.cache === 'reload') { event.respondWith(fetch(event.request)); return; }

@@ -384,3 +384,4 @@ body.listening { padding-bottom: var(--player-h, 0px); }
   main { padding: 0; max-width: none; }
   .prayer { border: 0; padding: 0; background: none; box-shadow: none; }
 }
+.offline-audio { margin-top: 2rem; }
