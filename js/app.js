@@ -1860,7 +1860,7 @@
       }));
       if (shelves.some((s) => !sizes[s])) actions.append(h('p', { class: 'hint' }, O().audioNoSizes));
     };
-    check();
+    check().then(async () => { if (await R.updateKept(true)) check(); });
     return h('section', { class: 'offline-audio', 'aria-labelledby': 'audio-heading' },
       h('h2', { id: 'audio-heading' }, O().audioHeading), h('p', null, O().audioIntro), list, actions, status, space);
   }
@@ -2096,28 +2096,95 @@
     const folder = (name) => location.origin + '/audio-' + name + '/';
     const base = (code) => folder(part(code));
     const parts = (shelf) => (shelf === 'ot' ? ['ot1', 'ot2'] : [shelf]);
+    // Every file has a version (the start of its SHA-256), from the folder's index.json and,
+    // for a chapter's recording, from its JSON ("audio"). A recording is asked for and kept
+    // under its versioned address (GEN/1.m4a?v=…), so a recording fixed later is a new address:
+    // never an old copy from a cache. Kept copies of an older version are replaced and removed.
+    const versioned = (url, v) => (v ? url + '?v=' + v : url);
+    const plain = (url) => url.split('?')[0];
     async function kept(url) {
       try { return window.caches ? await caches.match(url, { cacheName: KEPT }) : null; } catch (e) { return null; }
     }
+    // Any kept version of this file (for a chapter's JSON when there is no connection).
+    async function keptAny(url) {
+      try { return window.caches ? await caches.match(url, { cacheName: KEPT, ignoreSearch: true }) : null; } catch (e) { return null; }
+    }
+    async function sha(buf) {
+      const d = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('');
+    }
     async function textHash(items) {
-      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(items.map((x) => x.text).join('\n')));
-      return Array.from(new Uint8Array(d).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+      return (await sha(new TextEncoder().encode(items.map((x) => x.text).join('\n')))).slice(0, 16);
+    }
+    // Fetch a file and check it is the version asked for (a website being updated can for a
+    // minute serve the old file at the new address). Resolves to a Response, or throws.
+    async function download(file, v) {
+      const url = versioned(file, v);
+      for (let again = false; ; again = true) {
+        const r = again ? await fetch(url, { cache: 'reload' }) : await fetch(url, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('download');
+        const buf = await r.arrayBuffer();
+        if (!v || (await sha(buf)).startsWith(v)) {
+          return new Response(buf, { headers: { 'content-type': r.headers.get('content-type') || '', 'content-length': String(buf.byteLength) } });
+        }
+        if (again) throw new Error('version');
+      }
+    }
+    // Put a file in the kept recordings, removing any other version of it.
+    async function putKept(cache, url, v, res) {
+      await cache.put(versioned(url, v), res);
+      for (const req of await cache.keys(url, { ignoreSearch: true })) if (req.url !== versioned(url, v)) await cache.delete(req);
+    }
+    // The chapter's JSON from the website when it answers within a few seconds, so a fixed
+    // recording is used at once; otherwise the kept copy.
+    async function fresh(url) {
+      if (navigator.onLine === false) return null;
+      let timer = 0;
+      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 4000); });
+      const asked = fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+      try { return await Promise.race([asked, late]); } finally { clearTimeout(timer); }
     }
     function json(code, ch) {
       const key = code + '/' + ch;
       if (!found.has(key)) {
         const url = base(code) + key + '.json';
-        const p = kept(url).then((hit) => hit || fetch(url)).then((r) => (r.ok ? r.json() : null)).catch(() => { found.delete(key); return null; });
+        const p = (async () => {
+          const text = await fresh(url);
+          if (text != null) {
+            const j = JSON.parse(text);
+            update(url, text, j); // a kept older version of this chapter is replaced in the background
+            return j;
+          }
+          const hit = await keptAny(url);
+          return hit ? hit.json() : null;
+        })().catch(() => { found.delete(key); return null; });
         found.set(key, p);
       }
       return found.get(key);
+    }
+    // When this chapter is kept on the device but an older version of it, keep the new one instead.
+    async function update(url, text, j) {
+      try {
+        if (!window.caches || !j.audio || !(await caches.has(KEPT))) return;
+        const cache = await caches.open(KEPT);
+        const old = await cache.keys(url, { ignoreSearch: true });
+        if (!old.length) return;
+        const m4a = url.replace(/\.json$/, '.m4a');
+        if (!(await cache.match(versioned(m4a, j.audio)))) {
+          const res = await download(m4a, j.audio);
+          if (!(await cache.keys(url, { ignoreSearch: true })).length) return; // removed meanwhile
+          await putKept(cache, m4a, j.audio, res);
+        }
+        const jv = (await sha(new TextEncoder().encode(text))).slice(0, 12);
+        if (!old.some((r) => r.url === versioned(url, jv))) await putKept(cache, url, jv, new Response(text, { headers: { 'content-type': 'application/json' } }));
+      } catch (e) { /* tried again next time */ }
     }
     async function chapter(code, ch, items) {
       if (!available() || !items) return null;
       const j = await json(code, ch);
       if (!j || !Array.isArray(j.items) || j.items.length !== items.length || j.items.some((x, n) => x.v !== items[n].v)) return null;
       if (j.hash !== await textHash(items)) return null;
-      return { src: base(code) + code + '/' + ch + '.m4a', times: j.items.map((x) => x.start), items };
+      return { src: versioned(base(code) + code + '/' + ch + '.m4a', j.audio), times: j.items.map((x) => x.start), items };
     }
     // A kept recording plays from this device; otherwise from the website.
     async function source(url) {
@@ -2128,8 +2195,11 @@
     // The next chapter's file is fetched before this one ends, so the change works with the screen locked.
     function warm(code, ch) {
       if (!available()) return;
-      const url = base(code) + code + '/' + ch + '.m4a';
-      json(code, ch).then(async (j) => { if (j && !(await kept(url))) fetch(url).catch(() => {}); });
+      const file = base(code) + code + '/' + ch + '.m4a';
+      json(code, ch).then(async (j) => {
+        const url = j && versioned(file, j.audio);
+        if (url && !(await kept(url))) fetch(url).catch(() => {});
+      });
     }
     function quiet() {
       on = null;
@@ -2247,7 +2317,8 @@
     }
 
     // ----- Keeping recordings on this device, one shelf at a time -----
-    // Each audio folder has index.json: { files: { "GEN/1.m4a": bytes, "GEN/1.json": bytes, "end/nt.m4a": bytes … } }.
+    // Each audio folder has index.json:
+    //   { files: { "GEN/1.m4a": bytes, "GEN/1.json": bytes, "end/nt.m4a": bytes … }, v: { "GEN/1.m4a": version … } }
     async function shelfIndex(shelf) {
       const files = [];
       for (const name of parts(shelf)) {
@@ -2255,7 +2326,8 @@
         const r = await fetch(url, { cache: 'no-cache' });
         if (!r.ok) throw new Error('index');
         const j = await r.json();
-        for (const [f, bytes] of Object.entries(j.files || {})) files.push({ url: folder(name) + f, bytes });
+        const v = j.v || {};
+        for (const [f, bytes] of Object.entries(j.files || {})) files.push({ url: folder(name) + f, bytes, v: v[f] || '' });
       }
       return files;
     }
@@ -2276,29 +2348,64 @@
       }
       return out;
     }
-    let keeping = false;
-    // Download every recording of a shelf that is not kept yet. progress(n, total).
-    async function keepShelf(shelf, progress) {
-      if (keeping) return false;
-      keeping = true;
-      try {
-        const files = await shelfIndex(shelf);
-        const cache = await caches.open(KEPT);
-        let n = 0;
-        for (const f of files) {
-          if (!(await cache.match(f.url))) {
-            const { url } = f;
-            const r = await fetch(url, { cache: 'no-cache' });
-            if (!r.ok) throw new Error('download');
-            await cache.put(url, r);
-          }
-          n += 1;
-          progress(n, files.length);
+    let keeping = 0; // downloads running or waiting: one runs at a time
+    let queue = Promise.resolve();
+    const removed = { ot: 0, nt: 0, ap: 0 }; // counts Remove per shelf: a download running then stops
+    // Bring a shelf's kept recordings up to date: files that are no longer the current version
+    // (or no longer published) are removed, and the current version is downloaded.
+    // all: download every file of the shelf (Keep); otherwise only files already kept in some
+    // version (the update check). progress(n, total). Resolves to the number of files downloaded.
+    function keepShelf(shelf, progress, all = true) {
+      keeping += 1;
+      const job = queue.then(() => keepNow(shelf, progress, all)).finally(() => { keeping -= 1; });
+      queue = job.catch(() => {});
+      return job;
+    }
+    async function keepNow(shelf, progress, all) {
+      const gen = removed[shelf];
+      const files = await shelfIndex(shelf);
+      const cache = await caches.open(KEPT);
+      const mine = parts(shelf).map(folder);
+      const published = new Set(files.map((f) => f.url));
+      const had = new Set();
+      for (const req of await cache.keys()) {
+        if (!mine.some((f) => req.url.startsWith(f))) continue;
+        if (published.has(plain(req.url))) had.add(plain(req.url)); else await cache.delete(req); // no longer published
+      }
+      const todo = all ? files : files.filter((f) => had.has(f.url));
+      let n = 0;
+      let got = 0;
+      for (const f of todo) {
+        if (removed[shelf] !== gen) break;
+        // The old version is removed only once the new one is here, so a stopped download loses nothing.
+        if (!(await cache.match(versioned(f.url, f.v)))) {
+          const res = await download(f.url, f.v);
+          if (removed[shelf] !== gen) break;
+          await putKept(cache, f.url, f.v, res);
+          got += 1;
         }
-        return true;
-      } finally { keeping = false; }
+        n += 1;
+        if (progress) progress(n, todo.length);
+      }
+      return got;
+    }
+    // Check every kept shelf for fixed recordings, at most twice a day (from the start of the app
+    // and Use offline). Resolves to the number of files replaced.
+    const CHECKED = 'teach-us-to-pray-audio-checked';
+    async function updateKept(force) {
+      if (!available() || !window.caches || navigator.onLine === false || keeping > 0 || !(await caches.has(KEPT))) return 0;
+      const last = parseInt(store.get(CHECKED), 10) || 0;
+      if (!force && Date.now() - last < 12 * 3600 * 1000) return 0;
+      const kept = await keptStatus();
+      let got = 0;
+      try {
+        for (const s of ['ot', 'nt', 'ap']) if (kept[s].bytes > 0) got += await keepShelf(s, null, false);
+        store.set(CHECKED, String(Date.now()));
+      } catch (e) { /* tried again next time */ }
+      return got;
     }
     async function removeShelf(shelf) {
+      removed[shelf] += 1;
       if (!window.caches || !(await caches.has(KEPT))) return;
       const cache = await caches.open(KEPT);
       const mine = parts(shelf).map(folder);
@@ -2309,8 +2416,8 @@
       return { bytes: files.reduce((n, f) => n + f.bytes, 0), chapters: files.filter((f) => /\/\d+\.m4a$/.test(f.url)).length };
     }
     return {
-      available, chapter, warm, unlock, play, say, keptStatus, keepShelf, removeShelf, shelfBytes,
-      keeping: () => keeping,
+      available, chapter, warm, unlock, play, say, keptStatus, keepShelf, removeShelf, shelfBytes, updateKept,
+      keeping: () => keeping > 0,
       stop: quiet,
       active: () => !!on && (loading || (el && !el.paused)),
     };
@@ -2470,12 +2577,35 @@
     PL.msg.textContent = P.msg;
     PL.msg.hidden = !P.msg;
     PL.device.hidden = !(P.playing && engine.deviceVoice());
+    reportLink();
     if (navigator.mediaSession) navigator.mediaSession.playbackState = P.playing ? 'playing' : 'paused';
     PL.prev.disabled = !P.list;
     PL.next.disabled = !P.list;
     if (PL.wake) PL.wake.setAttribute('aria-pressed', LS.wake ? 'true' : 'false');
     document.documentElement.style.setProperty('--player-h', P.open ? PL.bar.offsetHeight + 'px' : '0px');
     listenHighlight();
+  }
+
+  // "Report a problem with this recording": a new GitHub issue on the app's own repository,
+  // filled in with the chapter and verse only. Shown while the recorded voice is in use.
+  // The repository is the one this copy of the app is published from (owner.github.io/repo/ or
+  // owner.github.io), on the same code host as the About page's Source code link.
+  function issuesUrl() {
+    const m = location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i);
+    if (!m) return L.about.sourceCodeUrl;
+    const first = location.pathname.split('/')[1];
+    return new URL(L.about.sourceCodeUrl).origin + '/' + m[1] + '/' + (first && !first.includes('.') ? first : location.hostname);
+  }
+  function reportLink() {
+    if (!PL.report) return;
+    const place = P.list ? { code: P.code, ch: P.ch, v: (P.list[P.i] && P.list[P.i].v) || 0 } : listenPlace();
+    PL.report.hidden = !(place && engine.recorded() && LS.recorded !== false && !engine.deviceVoice());
+    if (PL.report.hidden) return;
+    const chapter = chapterTitle(bookInfo(place.code), place.ch);
+    const verse = place.v > 0 ? String(place.v) : LN().reportStart;
+    const title = fill(LN().reportTitle, { ref: chapter + (place.v > 0 ? ':' + place.v : '') });
+    const body = fill(LN().reportBody, { chapter, verse });
+    PL.report.firstChild.href = issuesUrl() + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
   }
 
   // Keep the screen on while reading, only if the person turned it on. A wake lock ends
@@ -2692,7 +2822,7 @@
       onchange: (e) => {
         if (e.target.value === RECORDED) LS.recorded = true; else { LS.recorded = false; LS.voice = e.target.value; }
         saveListen();
-        if (P.playing) speakFrom(P.i);
+        if (P.playing) speakFrom(P.i); else reportLink();
       },
     });
     PL.sleep = h('select', { id: 'listen-sleep', onchange: (e) => setSleep(parseInt(e.target.value, 10)) },
@@ -2726,7 +2856,9 @@
           h('div', { class: 'wide' }, label('listen-voice', LN().voice), PL.voice)),
         h('label', { class: 'check', for: 'listen-announce' }, announceBox, h('span', null, LN().announce)),
         wakePart,
-        h('p', { class: 'hint' }, coarse() ? LN().phoneLine : LN().keys)),
+        h('p', { class: 'hint' }, coarse() ? LN().phoneLine : LN().keys),
+        PL.report = h('p', { class: 'player-report', hidden: true },
+          h('a', { href: '#', target: '_blank', rel: 'noopener noreferrer' }, LN().report))),
       PL.live);
     document.body.insertBefore(PL.bar, document.querySelector('footer.site'));
     if (window.ResizeObserver) new ResizeObserver(() => { if (P.open) document.documentElement.style.setProperty('--player-h', PL.bar.offsetHeight + 'px'); }).observe(PL.bar);
@@ -2857,6 +2989,8 @@
     loadDraft();
     initListen();
     repairKeptBooks();
+    // Kept recordings that were fixed since they were downloaded are replaced, a few seconds after start.
+    setTimeout(() => { RecordedEngine.updateKept(false); }, 5000);
     // The skip link's target is #main, which is not a screen: never route to it.
     // A route change made by Listen following the reading leaves the focus where it is.
     window.addEventListener('hashchange', () => { if (location.hash === '#main') return; const quiet = quietRoute; quietRoute = false; render(!quiet); });
