@@ -643,6 +643,8 @@
         h('h2', null, a.whoHeading), paragraphs(a.who),
         h('h2', null, a.howHeading), paragraphs(a.how),
         h('h2', { id: 'install' }, a.installHeading), paragraphs(a.install),
+        h('h2', { id: 'listen' }, a.listenHeading), paragraphs(a.listen),
+        h('p', null, h('a', { href: reportUrl(listenPlace()), target: '_blank', rel: 'noopener noreferrer' }, L.listen.report), a.reportNote),
         h('h2', null, a.privacyHeading), paragraphs(a.privacy),
         h('h2', null, a.sourcesHeading), paragraphs(a.sources),
         h('h2', null, a.doxologyHeading), h('p', null, a.doxology),
@@ -2587,7 +2589,8 @@
   }
 
   // "Report a problem with this recording": a new GitHub issue on the app's own repository,
-  // filled in with the chapter and verse only. Shown while the recorded voice is in use.
+  // filled in with the chapter and verse only (blank when there is no place). On the About page,
+  // and in the player's Settings while the recorded voice is reading.
   // The repository is the one this copy of the app is published from (owner.github.io/repo/ or
   // owner.github.io), on the same code host as the About page's Source code link.
   function issuesUrl() {
@@ -2596,16 +2599,19 @@
     const first = location.pathname.split('/')[1];
     return new URL(L.about.sourceCodeUrl).origin + '/' + m[1] + '/' + (first && !first.includes('.') ? first : location.hostname);
   }
-  function reportLink() {
-    if (!PL.report) return;
-    const place = P.list ? { code: P.code, ch: P.ch, v: (P.list[P.i] && P.list[P.i].v) || 0 } : listenPlace();
-    PL.report.hidden = !(place && engine.recorded() && LS.recorded !== false && !engine.deviceVoice());
-    if (PL.report.hidden) return;
+  function reportUrl(place) {
+    const url = issuesUrl() + '/issues/new';
+    if (!place) return url;
     const chapter = chapterTitle(bookInfo(place.code), place.ch);
     const verse = place.v > 0 ? String(place.v) : LN().reportStart;
     const title = fill(LN().reportTitle, { ref: chapter + (place.v > 0 ? ':' + place.v : '') });
     const body = fill(LN().reportBody, { chapter, verse });
-    PL.report.firstChild.href = issuesUrl() + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+    return url + '?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+  }
+  function reportLink() {
+    if (!PL.report) return;
+    PL.report.hidden = !(P.playing && P.list && engine.recorded() && LS.recorded !== false && !engine.deviceVoice());
+    if (!PL.report.hidden) PL.report.firstChild.href = reportUrl({ code: P.code, ch: P.ch, v: (P.list[P.i] && P.list[P.i].v) || 0 });
   }
 
   // Keep the screen on while reading, only if the person turned it on. A wake lock ends
@@ -2857,7 +2863,7 @@
         h('label', { class: 'check', for: 'listen-announce' }, announceBox, h('span', null, LN().announce)),
         wakePart,
         h('p', { class: 'hint' }, coarse() ? LN().phoneLine : LN().keys),
-        PL.report = h('p', { class: 'player-report', hidden: true },
+        PL.report = h('p', { class: 'hint player-report', hidden: true },
           h('a', { href: '#', target: '_blank', rel: 'noopener noreferrer' }, LN().report))),
       PL.live);
     document.body.insertBefore(PL.bar, document.querySelector('footer.site'));
