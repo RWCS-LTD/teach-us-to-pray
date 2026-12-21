@@ -358,6 +358,11 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .player-more > summary { padding: .45rem 0; font-weight: 600; cursor: pointer; }
 .player-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .75rem; margin-bottom: .6rem; }
 .player-grid .wide { grid-column: 1 / -1; }
+.player-music-level { margin: .1rem 0 .5rem; }
+.player-music-level label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .2rem; }
+.range-row { display: flex; align-items: center; gap: .75rem; }
+.range-row input[type="range"] { flex: 1; min-height: 2.75rem; accent-color: var(--accent); }
+.range-row output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .player-grid label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .2rem; }
 .player select { width: 100%; min-height: 2.75rem; padding: .3rem .6rem; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--muted); border-radius: var(--radius); }
 .player .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }

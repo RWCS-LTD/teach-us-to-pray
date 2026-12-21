@@ -7,7 +7,7 @@
  * version in bible/index.json (tools/verify.py checks they match), so books kept on
  * a phone survive app updates and are replaced only when the Bible files change.
  * Cross-reference files (tsk/<CODE>.json) are kept the same way, in TSK. */
-const CACHE = 'teach-us-to-pray-v34';
+const CACHE = 'teach-us-to-pray-v35';
 const BIBLE = 'teach-us-to-pray-bible-4ed99b58a6';
 const TSK = 'teach-us-to-pray-tsk-e0305c51f1';
 const FILES = [
@@ -39,7 +39,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Recorded chapters (/audio-ot1/, /audio-nt/ …) go straight to the network, with the
+  // Recorded chapters and background music (/audio-ot1/, /audio-nt/, /audio-music/ …) go straight to the network, with the
   // browser's own handling of partial (Range) requests. Recordings kept for offline use are in
   // their own cache (teach-us-to-pray-audio-…), which the page reads itself and which is never
   // deleted here.

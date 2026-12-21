@@ -1812,6 +1812,14 @@
   // The recorded voice for Listen: kept one shelf at a time, because it is large. Without it,
   // Listen plays over the internet, and offline it reads with the device's own voice.
   const sizeText = (bytes) => (bytes >= 1e9 ? fill(O().gb, { n: (bytes / 1e9).toFixed(1) }) : fill(O().mb, { n: String(Math.max(1, Math.round(bytes / 1e6))) }));
+  // With background music on, the music is kept with the first part kept, and removed with the last.
+  async function keepMusic() {
+    const R = RecordedEngine;
+    if (!LS.music || !MusicBed.available() || !window.caches || navigator.onLine === false) return;
+    const kept = await R.keptStatus();
+    if (!['ot', 'nt', 'ap'].some((s) => kept[s].n > 0) || await R.musicKept()) return;
+    try { await R.keepShelf('music'); await MusicBed.prime(); } catch (e) { /* tried again at the next start */ }
+  }
   function audioSection(row) {
     const R = RecordedEngine;
     const shelves = ['ot', 'nt', 'ap'];
@@ -1825,6 +1833,8 @@
       const kept = await R.keptStatus();
       const sizes = {};
       await Promise.all(shelves.map(async (s) => { try { sizes[s] = await R.shelfBytes(s); } catch (e) { sizes[s] = null; } }));
+      let music = 0; // background music, kept with the first part when it is on
+      if (LS.music && !(await R.musicKept())) { try { music = (await R.shelfBytes('music')).bytes; } catch (e) { music = 0; } }
       let free = null;
       try { const e = await navigator.storage.estimate(); if (e.quota) free = Math.max(0, e.quota - (e.usage || 0)); } catch (e) { /* not offered here */ }
       list.replaceChildren(...shelves.map((s) => {
@@ -1844,18 +1854,25 @@
               await askToKeep();
               try {
                 await R.keepShelf(s, (n, total) => { status.textContent = fill(O().audioDownloading, { shelf: name(s), n, total }); });
+                await keepMusic();
                 status.textContent = '';
               } catch (e) { status.textContent = O().audioStopped; }
               check();
             },
           }, fill(O().audioKeep, { shelf: name(s) })));
           if (sizes[s]) {
-            const need = Math.max(0, sizes[s].bytes - kept[s].bytes);
+            const need = Math.max(0, sizes[s].bytes - kept[s].bytes) + music;
             out.push(h('p', { class: 'hint' }, fill(O().audioSize, { size: sizeText(need) }) + (free != null && need > free ? ' ' + O().audioTooBig : '')));
           }
         }
         if (kept[s].n > 0) {
-          out.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => { busy(); await R.removeShelf(s); check(); } },
+          out.push(h('button', { type: 'button', class: 'btn danger', onclick: async () => {
+            busy();
+            await R.removeShelf(s);
+            const left = await R.keptStatus();
+            if (!shelves.some((x) => left[x].n > 0)) await R.removeShelf('music');
+            check();
+          } },
             fill(O().audioRemove, { shelf: name(s) })));
         }
         return out;
@@ -1944,16 +1961,16 @@
   // timer, the screen. The engine only makes the sound. Everything that touches the device's
   // speech is inside SpeechEngine, so another engine can take its place.
   // Kept on this device (localStorage): the settings below and where listening stopped.
-  const LISTEN_KEY = 'teach-us-to-pray-listen';             // speed, voice, announcements, keep screen on
+  const LISTEN_KEY = 'teach-us-to-pray-listen';             // speed, voice, announcements, keep screen on, background music (on, volume, next track)
   const LISTEN_PLACE_KEY = 'teach-us-to-pray-listen-place'; // where listening stopped, e.g. "JHN/3/16"
   const LN = () => L.listen;
   // Reading runs on from book to book, and from Malachi into Matthew. It stops after
   // Revelation and after the last book of the Apocrypha (decided at content review).
   const runsOn = (from, to) => !!to && (from.shelf === to.shelf || (from.shelf === 'ot' && to.shelf === 'nt'));
   const coarse = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
-  let LS = { rate: 1, voice: null, recorded: true, announce: true, wake: false };
+  let LS = { rate: 1, voice: null, recorded: true, announce: true, wake: false, music: false, musicLevel: 20, musicNext: 0 };
   let quietRoute = false; // the next route change follows the reading: do not move focus
-  const P = { open: false, playing: false, busy: false, code: null, ch: null, list: null, i: 0, token: 0, msg: '', sleepAt: 0, sleepTimer: null, lock: null, idleSince: 0 };
+  const P = { open: false, playing: false, busy: false, code: null, ch: null, list: null, i: 0, token: 0, msg: '', sleepAt: 0, sleepTimer: null, lock: null, idleSince: 0, gap: false };
   const PL = {}; // the player's elements
 
   // The device's own voice (Web Speech API).
@@ -2352,7 +2369,7 @@
     }
     let keeping = 0; // downloads running or waiting: one runs at a time
     let queue = Promise.resolve();
-    const removed = { ot: 0, nt: 0, ap: 0 }; // counts Remove per shelf: a download running then stops
+    const removed = { ot: 0, nt: 0, ap: 0, music: 0 }; // counts Remove per shelf: a download running then stops
     // Bring a shelf's kept recordings up to date: files that are no longer the current version
     // (or no longer published) are removed, and the current version is downloaded.
     // all: download every file of the shelf (Keep); otherwise only files already kept in some
@@ -2402,6 +2419,7 @@
       let got = 0;
       try {
         for (const s of ['ot', 'nt', 'ap']) if (kept[s].bytes > 0) got += await keepShelf(s, null, false);
+        if (await musicKept()) got += await keepShelf('music', null, false);
         store.set(CHECKED, String(Date.now()));
       } catch (e) { /* tried again next time */ }
       return got;
@@ -2413,16 +2431,174 @@
       const mine = parts(shelf).map(folder);
       for (const req of await cache.keys()) if (mine.some((f) => req.url.startsWith(f))) await cache.delete(req);
     }
+    // The background music (/audio-music/) is kept like a shelf, alongside the recordings.
+    async function musicKept() {
+      if (!window.caches || !(await caches.has(KEPT))) return false;
+      return (await (await caches.open(KEPT)).keys()).some((r) => r.url.startsWith(folder('music')));
+    }
     async function shelfBytes(shelf) {
       const files = await shelfIndex(shelf);
       return { bytes: files.reduce((n, f) => n + f.bytes, 0), chapters: files.filter((f) => /\/\d+\.m4a$/.test(f.url)).length };
     }
     return {
-      available, chapter, warm, unlock, play, say, keptStatus, keepShelf, removeShelf, shelfBytes, updateKept,
+      available, chapter, warm, unlock, play, say, keptStatus, keepShelf, removeShelf, shelfBytes, updateKept, musicKept,
+      folder, kept, versioned,
       keeping: () => keeping > 0,
       stop: quiet,
       active: () => !!on && (loading || (el && !el.paused)),
     };
+  })();
+
+  // Background music, off unless the person turns it on in the player's Settings: six quiet
+  // instrumental loops (Music © Teach Us to Pray, all rights reserved), in /audio-music/ on the
+  // same site as the app, played only under the recorded voice. The voice stays in its own
+  // <audio> element, untouched. The music goes through Web Audio (a looping buffer and a gain),
+  // because iPhone ignores the volume of a media element, and so the lock screen and its buttons
+  // stay with the voice. Some phones stop Web Audio when the screen locks: the voice then reads
+  // on without music, and the music comes back when the app is on screen again.
+  // The tracks play in turn. Between chapters the music rises a little; once a track has played
+  // 5 minutes, the next chapter gap crossfades to the next one. The next track is remembered on
+  // the device (LS.musicNext), so closing the player and starting again uses a new one.
+  //   unlock()          in a tap: start or wake the sound engine
+  //   follow(on, gap)   play at the chosen level under the voice (gap: between chapters) or fade out
+  //   level()           the volume changed
+  //   rest()            the player was closed: stop the track
+  //   wake()            the app is on screen again
+  const MusicBed = (() => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const RISE = 1.585; // +4 dB between chapters
+    const MIN_PLAY = 300; // seconds a track plays before a chapter gap moves on to the next
+    const INDEX_KEY = 'teach-us-to-pray-music-index'; // the music's index.json, for use with no connection
+    const available = () => !!AC && RecordedEngine.available();
+    const dir = () => RecordedEngine.folder('music');
+    let ctx = null;
+    let cur = null; // { src, gain, name }
+    let since = 0; // engine time the current track started (the engine clock stops while it sleeps)
+    let on = false;
+    let gap = false;
+    let aim = -1; // the level the current track is fading to
+    let loading = '';
+    let sleepy = 0;
+    const buffers = new Map(); // file name -> Promise of its decoded audio (at most two kept)
+    function context() {
+      if (ctx || !AC) return ctx;
+      try { ctx = new AC({ sampleRate: 24000 }); } catch (e) { try { ctx = new AC(); } catch (e2) { ctx = null; } }
+      return ctx;
+    }
+    async function index() {
+      const url = dir() + 'index.json';
+      let timer = 0;
+      const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 4000); });
+      const asked = navigator.onLine === false ? Promise.resolve(null)
+        : fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+      let text = null;
+      try { text = await Promise.race([asked, late]); } finally { clearTimeout(timer); }
+      if (text) store.set(INDEX_KEY, text); else text = store.get(INDEX_KEY);
+      try { const j = JSON.parse(text); return j && j.loops ? j : null; } catch (e) { return null; }
+    }
+    const names = (j) => Object.keys(j.loops).sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10));
+    function decode(buf) {
+      return new Promise((resolve, reject) => { context().decodeAudioData(buf, resolve, reject); });
+    }
+    function load(name, v) {
+      if (!buffers.has(name)) {
+        const p = (async () => {
+          const url = RecordedEngine.versioned(dir() + name, v);
+          const hit = await RecordedEngine.kept(url);
+          const res = hit || await fetch(url);
+          if (!res.ok) throw new Error('music');
+          return decode(await res.arrayBuffer());
+        })();
+        buffers.set(name, p);
+        p.catch(() => buffers.delete(name));
+        for (const k of [...buffers.keys()]) if (buffers.size > 2 && k !== name && (!cur || k !== cur.name)) buffers.delete(k);
+      }
+      return buffers.get(name);
+    }
+    const target = () => (on ? (Math.max(0, Math.min(100, LS.musicLevel)) / 100) * (gap ? RISE : 1) : 0);
+    function ramp(gain, value, seconds) {
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(value, t + Math.max(seconds, 0.02));
+    }
+    function fadeOut(track, seconds) {
+      ramp(track.gain, 0, seconds);
+      setTimeout(() => { try { track.src.stop(); } catch (e) { /* already stopped */ } track.src.disconnect(); }, (seconds + 0.3) * 1000);
+    }
+    // Start the next track, crossfading from the one playing.
+    async function next(fade) {
+      if (loading) return;
+      loading = 'index';
+      try {
+        const j = await index();
+        if (!j || !on) return;
+        const list = names(j);
+        if (!list.length) return;
+        const i = (parseInt(LS.musicNext, 10) || 0) % list.length;
+        const name = list[i];
+        loading = name;
+        const buf = await load(name, j.v && j.v[name]);
+        if (!on || !ctx) return;
+        const [pad, loop] = j.loops[name];
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.loopStart = pad;
+        src.loopEnd = pad + loop;
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0, pad);
+        const old = cur;
+        cur = { src, gain, name };
+        since = ctx.currentTime;
+        LS.musicNext = (i + 1) % list.length;
+        saveListen();
+        aim = target();
+        ramp(gain, aim, fade);
+        if (old) fadeOut(old, fade);
+      } catch (e) { /* no music this time; the voice is not affected */ } finally { loading = ''; }
+    }
+    function unlock() {
+      if (!available() || !context()) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    }
+    function follow(want, between) {
+      if (!available()) return;
+      const wasGap = gap;
+      on = !!want;
+      gap = !!between;
+      clearTimeout(sleepy);
+      if (!on) {
+        if (cur && aim !== 0) { aim = 0; ramp(cur.gain, 0, 1); }
+        // The sound engine sleeps while nothing plays, to save battery.
+        sleepy = setTimeout(() => { if (!on && ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 1500);
+        return;
+      }
+      if (!context()) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (!cur) { next(1.5); return; }
+      if (gap && !wasGap && ctx.currentTime - since >= MIN_PLAY) { next(3); return; }
+      const t = target();
+      if (t !== aim) { aim = t; ramp(cur.gain, t, gap !== wasGap ? 1.5 : 0.8); }
+    }
+    function level() {
+      if (!cur || !on) return;
+      aim = target();
+      ramp(cur.gain, aim, 0.15);
+    }
+    function rest() {
+      on = false;
+      if (cur) { fadeOut(cur, 1); cur = null; }
+      aim = -1;
+      follow(false, false);
+    }
+    function wake() {
+      if (on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    }
+    return { available, unlock, follow, level, rest, wake, prime: index };
   })();
 
   // The engine the player uses: the recorded voice when this chapter has a recording of the
@@ -2471,7 +2647,7 @@
       recorded: () => RecordedEngine.available(),
       deviceVoice: () => mode === 'speech' && wantRecorded(), // a chapter with no recording, read by the device instead
       warm: (code, ch) => { if (wantRecorded()) RecordedEngine.warm(code, ch); },
-      unlock() { if (wantRecorded()) RecordedEngine.unlock(); if (SpeechEngine.available()) SpeechEngine.unlock(); },
+      unlock() { if (wantRecorded()) { RecordedEngine.unlock(); if (LS.music) MusicBed.unlock(); } if (SpeechEngine.available()) SpeechEngine.unlock(); },
       play, say,
       stop() { seq += 1; pending = false; RecordedEngine.stop(); SpeechEngine.stop(); },
       active: () => pending || (mode === 'recorded' ? RecordedEngine.active() : SpeechEngine.active()),
@@ -2580,6 +2756,7 @@
     PL.msg.hidden = !P.msg;
     PL.device.hidden = !(P.playing && engine.deviceVoice());
     reportLink();
+    musicFollow();
     if (navigator.mediaSession) navigator.mediaSession.playbackState = P.playing ? 'playing' : 'paused';
     PL.prev.disabled = !P.list;
     PL.next.disabled = !P.list;
@@ -2614,6 +2791,14 @@
     if (!PL.report.hidden) PL.report.firstChild.href = reportUrl({ code: P.code, ch: P.ch, v: (P.list[P.i] && P.list[P.i].v) || 0 });
   }
 
+  // Background music plays only while the recorded voice reads, and only if the person turned it on.
+  const musicWanted = () => !!(LS.music && P.playing && engine.recorded() && LS.recorded !== false && !engine.deviceVoice());
+  function musicFollow() {
+    if (PL.musicPart) PL.musicPart.hidden = !(MusicBed.available() && engine.recorded() && LS.recorded !== false);
+    if (PL.musicLevelPart) PL.musicLevelPart.hidden = !LS.music;
+    MusicBed.follow(musicWanted(), P.gap);
+  }
+
   // Keep the screen on while reading, only if the person turned it on. A wake lock ends
   // when the app leaves the screen; it is asked for again when the person comes back.
   async function holdScreen() {
@@ -2631,6 +2816,7 @@
     const item = P.list[k];
     P.i = k;
     P.idleSince = 0;
+    P.gap = false;
     if (item.narr) {
       const next = P.list.find((x) => !x.narr);
       if (next) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + next.v);
@@ -2663,7 +2849,7 @@
 
   function itemEnded(k) {
     if (P.sleepAt && Date.now() >= P.sleepAt) { sleepEnded(); return; }
-    if (k >= P.list.length - 1) { nextChapter(); return; }
+    if (k >= P.list.length - 1) { P.gap = true; musicFollow(); nextChapter(); return; }
     P.i = k + 1;
   }
 
@@ -2802,6 +2988,8 @@
 
   function closePlayer() {
     interrupted();
+    MusicBed.rest();
+    P.gap = false;
     P.open = false;
     P.msg = '';
     paint();
@@ -2838,6 +3026,32 @@
       type: 'checkbox', id: 'listen-announce', checked: LS.announce,
       onchange: (e) => { LS.announce = e.target.checked; saveListen(); },
     });
+    // Background music: a checkbox, then the volume (0–100%, 20% to begin with) while it is on.
+    const musicBox = h('input', {
+      type: 'checkbox', id: 'listen-music', checked: LS.music,
+      onchange: (e) => {
+        LS.music = e.target.checked;
+        saveListen();
+        if (LS.music) { MusicBed.unlock(); MusicBed.prime(); keepMusic(); } else RecordedEngine.removeShelf('music');
+        paint();
+      },
+    });
+    const levelText = () => fill(LN().musicLevel, { n: String(LS.musicLevel) });
+    const levelOut = h('output', { for: 'listen-music-level' }, levelText());
+    const levelRange = h('input', {
+      type: 'range', id: 'listen-music-level', min: '0', max: '100', step: '1', value: String(LS.musicLevel),
+      'aria-valuetext': levelText(),
+      oninput: (e) => {
+        LS.musicLevel = parseInt(e.target.value, 10) || 0;
+        levelOut.textContent = levelText();
+        e.target.setAttribute('aria-valuetext', levelText());
+        MusicBed.level();
+      },
+      onchange: () => saveListen(),
+    });
+    PL.musicLevelPart = h('div', { class: 'player-music-level', hidden: !LS.music }, label('listen-music-level', LN().musicVolume), h('div', { class: 'range-row' }, levelRange, levelOut));
+    PL.musicPart = h('div', { class: 'player-music', hidden: true },
+      h('label', { class: 'check', for: 'listen-music' }, musicBox, h('span', null, LN().music)), PL.musicLevelPart);
     let wakePart = null;
     if (coarse()) {
       if (navigator.wakeLock) {
@@ -2861,6 +3075,7 @@
           h('div', null, label('listen-sleep', LN().sleep), PL.sleep),
           h('div', { class: 'wide' }, label('listen-voice', LN().voice), PL.voice)),
         h('label', { class: 'check', for: 'listen-announce' }, announceBox, h('span', null, LN().announce)),
+        PL.musicPart,
         wakePart,
         h('p', { class: 'hint' }, coarse() ? LN().phoneLine : LN().keys),
         PL.report = h('p', { class: 'hint player-report', hidden: true },
@@ -2948,6 +3163,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || !P.playing) return;
       if (engine.suspended()) { interrupted(); return; } // iPhone pauses speech when the screen locks
+      MusicBed.wake(); // some phones stop the music when the screen locks
       holdScreen();
     });
     // While the app is on screen: reading that stopped by itself shows "Continue from".
@@ -2996,7 +3212,7 @@
     initListen();
     repairKeptBooks();
     // Kept recordings that were fixed since they were downloaded are replaced, a few seconds after start.
-    setTimeout(() => { RecordedEngine.updateKept(false); }, 5000);
+    setTimeout(() => { RecordedEngine.updateKept(false).then(keepMusic); }, 5000);
     // The skip link's target is #main, which is not a screen: never route to it.
     // A route change made by Listen following the reading leaves the focus where it is.
     window.addEventListener('hashchange', () => { if (location.hash === '#main') return; const quiet = quietRoute; quietRoute = false; render(!quiet); });
