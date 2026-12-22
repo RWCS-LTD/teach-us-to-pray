@@ -732,7 +732,7 @@
       "When the screen locks or you switch apps, your device's voice usually stops. The recorded voice is made to keep playing, but whether it does depends on the phone and the browser, and on iPhone it can differ between Safari and the app on your home screen. Your place is kept either way.",
       "The recordings can be kept on the device for use with no connection, but they are large: about 850 MB for the Old Testament, 260 MB for the New Testament and 260 MB for the Apocrypha, about 1.4 GB in all. Everything else in the app takes about 12 MB. On \"Use offline\" you can keep the recordings for any of these parts, see how much space this device lets the app use, and remove the recordings at any time. To keep all of them, your device needs about 1.5 GB of free space, and some browsers let a website keep less than that. To save space, keep none: Listen then plays each chapter over the internet, and with no connection it reads with your device's own voice, which needs no extra space.",
       "If a recording is corrected later, a device that kept the old one replaces it when it is online: when that chapter is played, when the app starts (at most twice a day), or when you open \"Use offline\". The old copy is then removed.",
-      "Background music is off unless you turn it on in the player's Settings, and you can set its volume there. It plays quietly under the recorded voice only, and the tracks take turns. On some phones the music stops when the screen locks while the reading carries on; it comes back when you return to the app. With background music on, the music (about 5 MB) is kept on the device with the first part of the recordings you keep, and removed with the last."
+      "Background music is off unless you turn it on in the player's Settings, and you can set its volume there. It plays quietly under the recorded voice only, and the tracks take turns. You can skip to the next track in Settings. On some phones the music stops when the screen locks while the reading carries on; it comes back when you return to the app. With background music on, the music (about 5 MB) is kept on the device with the first part of the recordings you keep, and removed with the last."
     ],
     "reportNote": " opens a new public issue on GitHub, filled in with the chapter and verse where you last listened, and nothing else. You need a GitHub account to send it."
   },
@@ -920,6 +920,7 @@
     "announce": "Say the book and chapter before each chapter",
     "music": "Background music",
     "musicVolume": "Music volume",
+    "musicSkip": "Next music track",
     "musicLevel": "{n}%",
     "wake": "Keep screen on",
     "wakeHint": "This works only while the app is on screen. It turns on again when you come back to the app.",

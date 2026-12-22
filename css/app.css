@@ -363,6 +363,7 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .range-row { display: flex; align-items: center; gap: .75rem; }
 .range-row input[type="range"] { flex: 1; min-height: 2.75rem; accent-color: var(--accent); }
 .range-row output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.player-music-skip { margin-top: .4rem; }
 .player-grid label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .2rem; }
 .player select { width: 100%; min-height: 2.75rem; padding: .3rem .6rem; font: inherit; color: var(--text); background: var(--bg); border: 2px solid var(--muted); border-radius: var(--radius); }
 .player .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }

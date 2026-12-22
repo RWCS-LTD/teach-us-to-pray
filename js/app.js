@@ -20,100 +20,99 @@
  */
 (() => {
   'use strict';
-  /* MUSIC DEBUG: test site only, never on the live site. */
-  const MDBG_KEY = 'teach-us-to-pray-music-debug';
-  let mdbgVoice = null;
-  function trace(what, withStack) {
-    try {
-      let m = null;
-      try { m = MusicBed.probe(); } catch (e) { }
-      const v = mdbgVoice;
-      const d = new Date();
-      let line = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + what
-        + ' | vis=' + document.visibilityState
-        + (m ? ' ctx=' + m.state + ' t=' + m.time.toFixed(2) + ' ' + (m.track || '-') + '@' + (m.pos >= 0 ? m.pos.toFixed(2) : '-') + (m.held ? ' held=' + m.held.pos.toFixed(2) : '') : '')
-        + (v ? ' voice=' + (v.paused ? 'paused' : 'playing') + '@' + v.currentTime.toFixed(1) : '');
-      if (withStack) line += '\n    ' + String(new Error().stack || '').split('\n').slice(1, 7).map((s) => s.trim()).join('\n    ');
-      const log = JSON.parse(localStorage.getItem(MDBG_KEY) || '[]');
-      log.push(line);
-      while (log.length > 600) log.shift();
-      localStorage.setItem(MDBG_KEY, JSON.stringify(log));
-    } catch (e) { }
-  }
-  (() => {
-    const AC0 = window.AudioContext || window.webkitAudioContext;
-    if (AC0) {
-      const Made = function (o) {
-        const c = new AC0(o);
-        trace('AudioContext made, state=' + c.state + ' rate=' + c.sampleRate, true);
-        c.addEventListener('statechange', () => trace('ctx statechange -> ' + c.state));
-        for (const f of ['resume', 'suspend', 'close']) {
-          const g = c[f].bind(c);
-          c[f] = () => { trace('ctx.' + f + '() called', true); return g(); };
-        }
-        return c;
-      };
-      Made.prototype = AC0.prototype;
-      if (window.AudioContext) window.AudioContext = Made; else window.webkitAudioContext = Made;
-    }
-    const SP = window.AudioBufferSourceNode && window.AudioBufferSourceNode.prototype;
-    if (SP) {
-      const st = SP.start;
-      SP.start = function (when, off) {
-        trace('music source start(when=' + (+when || 0).toFixed(2) + ', offset=' + (+off || 0).toFixed(2) + ')', true);
-        this.addEventListener('ended', () => trace('music source ended (offset was ' + (+off || 0).toFixed(2) + ')'));
-        return st.apply(this, arguments);
-      };
-      const sp = SP.stop;
-      SP.stop = function (when) { trace('music source stop(' + (+when || 0).toFixed(2) + ')'); return sp.apply(this, arguments); };
-    }
-    const A0 = window.Audio;
-    window.Audio = function (...a) {
-      const el = new A0(...a);
-      mdbgVoice = el;
-      for (const n of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'emptied']) el.addEventListener(n, () => trace('voice ' + n));
-      return el;
-    };
-    window.Audio.prototype = A0.prototype;
-    const MP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
-    if (MP) {
-      const pl = MP.play; const pa = MP.pause;
-      MP.play = function () { if (this === mdbgVoice) trace('voice.play() called', true); return pl.apply(this, arguments); };
-      MP.pause = function () { if (this === mdbgVoice) trace('voice.pause() called', true); return pa.apply(this, arguments); };
-    }
-    const ms = navigator.mediaSession;
-    if (ms && ms.setActionHandler) {
-      const set = ms.setActionHandler.bind(ms);
-      ms.setActionHandler = (n, f) => set(n, f && ((d) => { trace('lock-screen button: ' + n); f(d); }));
-    }
-    document.addEventListener('visibilitychange', () => trace('visibilitychange -> ' + document.visibilityState));
-    for (const n of ['pagehide', 'pageshow', 'blur', 'focus']) window.addEventListener(n, () => trace(n));
-    for (const n of ['freeze', 'resume']) document.addEventListener(n, () => trace(n));
-    setInterval(() => { let m = null; try { m = MusicBed.probe(); } catch (e) { } if (m && m.track) trace('tick'); }, 10000);
-    trace('page loaded');
-    const show = () => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = 'Music log';
-      Object.assign(btn.style, { position: 'fixed', top: '4px', right: '4px', zIndex: '9999', fontSize: '12px', padding: '2px 6px', opacity: '0.85' });
-      const panel = document.createElement('div');
-      Object.assign(panel.style, { position: 'fixed', inset: '30px 4px 4px 4px', zIndex: '9999', background: '#fff', color: '#000', border: '1px solid #000', display: 'none', flexDirection: 'column', padding: '4px' });
-      const bar = document.createElement('div');
-      const pre = document.createElement('pre');
-      Object.assign(pre.style, { flex: '1', overflow: 'auto', fontSize: '10px', whiteSpace: 'pre-wrap', margin: '4px 0' });
-      const fill = () => { pre.textContent = JSON.parse(localStorage.getItem(MDBG_KEY) || '[]').join('\n'); pre.scrollTop = pre.scrollHeight; };
-      const mk = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.marginRight = '6px'; b.onclick = f; bar.appendChild(b); };
-      mk('Refresh', fill);
-      mk('Copy', (e) => { navigator.clipboard.writeText(pre.textContent).then(() => { e.target.textContent = 'Copied'; }, () => getSelection().selectAllChildren(pre)); });
-      mk('Clear', () => { localStorage.removeItem(MDBG_KEY); fill(); });
-      mk('Close', () => { panel.style.display = 'none'; });
-      panel.append(bar, pre);
-      btn.onclick = () => { fill(); bar.children[1].textContent = 'Copy'; panel.style.display = 'flex'; };
-      document.body.append(btn, panel);
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
-  })();
-  /* END MUSIC DEBUG */
+/* MUSIC DEBUG: test site only, never on the live site. */
+const MDBG_KEY = 'teach-us-to-pray-music-debug';
+let mdbgVoice = null;
+function trace(what, withStack) {
+try {
+let m = null;
+try { m = MusicBed.probe(); } catch (e) { }
+const v = mdbgVoice;
+const d = new Date();
+let line = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0') + ' ' + what
++ ' | vis=' + document.visibilityState
++ (m ? ' ctx=' + m.state + ' t=' + m.time.toFixed(2) + ' ' + (m.track || '-') + '@' + (m.pos >= 0 ? m.pos.toFixed(2) : '-') + (m.held ? ' held=' + m.held.pos.toFixed(2) : '') : '')
++ (v ? ' voice=' + (v.paused ? 'paused' : 'playing') + '@' + v.currentTime.toFixed(1) : '');
+if (withStack) line += '\n    ' + String(new Error().stack || '').split('\n').slice(1, 7).map((s) => s.trim()).join('\n    ');
+const log = JSON.parse(localStorage.getItem(MDBG_KEY) || '[]');
+log.push(line);
+while (log.length > 600) log.shift();
+localStorage.setItem(MDBG_KEY, JSON.stringify(log));
+} catch (e) { }
+}
+(() => {
+const AC0 = window.AudioContext || window.webkitAudioContext;
+if (AC0) {
+const Made = function (o) {
+const c = new AC0(o);
+trace('AudioContext made, state=' + c.state + ' rate=' + c.sampleRate, true);
+c.addEventListener('statechange', () => trace('ctx statechange -> ' + c.state));
+for (const f of ['resume', 'suspend', 'close']) {
+const g = c[f].bind(c);
+c[f] = () => { trace('ctx.' + f + '() called', true); return g(); };
+}
+return c;
+};
+Made.prototype = AC0.prototype;
+if (window.AudioContext) window.AudioContext = Made; else window.webkitAudioContext = Made;
+}
+const SP = window.AudioBufferSourceNode && window.AudioBufferSourceNode.prototype;
+if (SP) {
+const st = SP.start;
+SP.start = function (when, off) {
+trace('music source start(when=' + (+when || 0).toFixed(2) + ', offset=' + (+off || 0).toFixed(2) + ')', true);
+this.addEventListener('ended', () => trace('music source ended (offset was ' + (+off || 0).toFixed(2) + ')'));
+return st.apply(this, arguments);
+};
+const sp = SP.stop;
+SP.stop = function (when) { trace('music source stop(' + (+when || 0).toFixed(2) + ')'); return sp.apply(this, arguments); };
+}
+const A0 = window.Audio;
+window.Audio = function (...a) {
+const el = new A0(...a);
+mdbgVoice = el;
+for (const n of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'emptied']) el.addEventListener(n, () => trace('voice ' + n));
+return el;
+};
+window.Audio.prototype = A0.prototype;
+const MP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+if (MP) {
+const pl = MP.play; const pa = MP.pause;
+MP.play = function () { if (this === mdbgVoice) trace('voice.play() called', true); return pl.apply(this, arguments); };
+MP.pause = function () { if (this === mdbgVoice) trace('voice.pause() called', true); return pa.apply(this, arguments); };
+}
+const ms = navigator.mediaSession;
+if (ms && ms.setActionHandler) {
+const set = ms.setActionHandler.bind(ms);
+ms.setActionHandler = (n, f) => set(n, f && ((d) => { trace('lock-screen button: ' + n); f(d); }));
+}
+document.addEventListener('visibilitychange', () => trace('visibilitychange -> ' + document.visibilityState));
+for (const n of ['pagehide', 'pageshow', 'blur', 'focus']) window.addEventListener(n, () => trace(n));
+for (const n of ['freeze', 'resume']) document.addEventListener(n, () => trace(n));
+setInterval(() => { let m = null; try { m = MusicBed.probe(); } catch (e) { } if (m && m.track) trace('tick'); }, 10000);
+trace('page loaded');
+const show = () => {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.textContent = 'Music log';
+Object.assign(btn.style, { position: 'fixed', top: '4px', right: '4px', zIndex: '9999', fontSize: '12px' });
+const panel = document.createElement('div');
+Object.assign(panel.style, { position: 'fixed', inset: '30px 4px 4px 4px', zIndex: '9999', background: '#fff', color: '#000', border: '1px solid #000', display: 'none', flexDirection: 'column', padding: '4px' });
+const bar = document.createElement('div');
+const pre = document.createElement('pre');
+Object.assign(pre.style, { flex: '1', overflow: 'auto', fontSize: '10px', whiteSpace: 'pre-wrap', margin: '4px 0' });
+const fill = () => { pre.textContent = JSON.parse(localStorage.getItem(MDBG_KEY) || '[]').join('\n'); pre.scrollTop = pre.scrollHeight; };
+const mk = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.marginRight = '6px'; b.onclick = f; bar.appendChild(b); };
+mk('Copy', (e) => { navigator.clipboard.writeText(pre.textContent).then(() => { e.target.textContent = 'Copied'; }, () => getSelection().selectAllChildren(pre)); });
+mk('Clear', () => { localStorage.removeItem(MDBG_KEY); fill(); });
+mk('Close', () => { panel.style.display = 'none'; });
+panel.append(bar, pre);
+btn.onclick = () => { fill(); bar.children[0].textContent = 'Copy'; panel.style.display = 'flex'; };
+document.body.append(btn, panel);
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();
+/* END MUSIC DEBUG */
 
   // Languages that have a lang/<code>.json file. See README: "Adding a language".
   const LANGS = ['en'];
@@ -2776,6 +2775,16 @@
       const t = target();
       if (t !== aim) { aim = t; ramp(cur.gain, t, gap !== wasGap ? 1.5 : 0.8); }
     }
+    // "Next music track": crossfade to the next track now, or, while nothing plays, begin with it next time.
+    function skip() {
+      if (!available()) return;
+      if (on && cur && ctx && ctx.state === 'running') { next(3); return; }
+      if (cur && ctx) fadeOut(cur, 0.3);
+      cur = null;
+      held = null;
+      aim = -1;
+      if (on) follow(true, gap);
+    }
     function level() {
       if (!cur || !on || held) return;
       aim = target();
@@ -2800,7 +2809,7 @@
       state: ctx ? ctx.state : 'none', time: ctx ? ctx.currentTime : 0,
       track: cur ? cur.name : '', pos: cur && ctx ? where(cur, ctx.currentTime) : -1, held,
     });
-    return { available, unlock, follow, level, rest, wake, prime: index, probe };
+    return { available, unlock, follow, level, skip, rest, wake, prime: index, probe };
   })();
 
   // The engine the player uses: the recorded voice when this chapter has a recording of the
@@ -3251,7 +3260,8 @@
       },
       onchange: () => saveListen(),
     });
-    PL.musicLevelPart = h('div', { class: 'player-music-level', hidden: !LS.music }, label('listen-music-level', LN().musicVolume), h('div', { class: 'range-row' }, levelRange, levelOut));
+    const skipBtn = h('button', { type: 'button', class: 'btn player-music-skip', onclick: () => { engine.unlock(); MusicBed.skip(); } }, LN().musicSkip);
+    PL.musicLevelPart = h('div', { class: 'player-music-level', hidden: !LS.music }, label('listen-music-level', LN().musicVolume), h('div', { class: 'range-row' }, levelRange, levelOut), skipBtn);
     PL.musicPart = h('div', { class: 'player-music', hidden: true },
       h('label', { class: 'check', for: 'listen-music' }, musicBox, h('span', null, LN().music)), PL.musicLevelPart);
     let wakePart = null;
