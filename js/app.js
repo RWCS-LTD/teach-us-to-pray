@@ -75,12 +75,6 @@ for (const n of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'err
 return el;
 };
 window.Audio.prototype = A0.prototype;
-const MP = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
-if (MP) {
-const pl = MP.play; const pa = MP.pause;
-MP.play = function () { if (this === mdbgVoice) trace('voice.play() called', true); return pl.apply(this, arguments); };
-MP.pause = function () { if (this === mdbgVoice) trace('voice.pause() called', true); return pa.apply(this, arguments); };
-}
 const ms = navigator.mediaSession;
 if (ms && ms.setActionHandler) {
 const set = ms.setActionHandler.bind(ms);
@@ -89,7 +83,6 @@ ms.setActionHandler = (n, f) => set(n, f && ((d) => { trace('lock-screen button:
 document.addEventListener('visibilitychange', () => trace('visibilitychange -> ' + document.visibilityState));
 for (const n of ['pagehide', 'pageshow', 'blur', 'focus']) window.addEventListener(n, () => trace(n));
 for (const n of ['freeze', 'resume']) document.addEventListener(n, () => trace(n));
-setInterval(() => { let m = null; try { m = MusicBed.probe(); } catch (e) { } if (m && m.track) trace('tick'); }, 10000);
 trace('page loaded');
 const show = () => {
 const btn = document.createElement('button');
@@ -2577,6 +2570,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     let loading = '';
     let sleepy = 0;
     let stuck = 0;
+    let retry = 0;
     const buffers = new Map(); // file name -> Promise of its decoded audio (at most two kept)
     function context() {
       if (ctx || !AC) return ctx;
@@ -2708,8 +2702,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       cur.gain.gain.setValueAtTime(0, ctx.currentTime);
     }
     // The phone stopped or restarted the sound engine (an iPhone does when the screen locks).
+    // An iPhone stops the sound engine as the screen locks, and lets it run again at once, while
+    // the screen is locked: ask straight away, then every half second, until it runs.
+    function again() {
+      clearTimeout(retry);
+      if (!on || !ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+      ctx.resume().catch(() => {});
+      retry = setTimeout(again, 500);
+    }
     function changed(was, now) {
-      if (now !== 'running') { if (on) hold(); return; }
+      if (now !== 'running') { if (on) { hold(); again(); } return; }
+      clearTimeout(retry);
       if (!cur || !on || (!held && ctx.currentTime - cur.t0 < 0.5)) return; // a track that has just begun lost nothing
       const quick = !held || performance.now() - heldAt < 1000;
       if (held) { played = held.played; since = ctx.currentTime; }
