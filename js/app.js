@@ -747,6 +747,10 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   // A book is kept on the device (Cache Storage) the first time it is opened.
   const B = () => L.bible;
   const bookInfo = (code) => IDX.books.find((b) => b.code === code);
+  // The shelves, in order: Old and New Testament and Apocrypha (the WEB), Other ancient writings (Charles).
+  const SHELF_KEYS = ['ot', 'nt', 'ap', 'ow'];
+  // The citation after a passage: the WEB, or Charles for Other ancient writings.
+  const citeOf = (code) => (code && bookInfo(code) && bookInfo(code).shelf === 'ow' ? B().owCite : S.abbreviation);
   // "John 3", "Psalm 23": the source gives Psalms its own word for one chapter.
   const chapterTitle = (info, ch) => (info.chapterName || info.name) + ' ' + ch;
   const bibleCacheName = () => 'teach-us-to-pray-bible-' + IDX.version;
@@ -966,6 +970,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         Object.entries(B().shelves).map(([shelf, name]) => h('section', { class: 'shelf-section', 'aria-labelledby': 'shelf-' + shelf },
           h('h2', { id: 'shelf-' + shelf }, name),
           shelf === 'ap' && [h('p', { class: 'hint' }, B().apLine), h('p', { class: 'hint' }, B().greekLine)],
+          shelf === 'ow' && [h('p', { class: 'hint' }, B().owLine), h('p', { class: 'hint' }, B().owLine2)],
           h('ul', { class: 'book-list' }, IDX.books.filter((b) => b.shelf === shelf).map((b) =>
             h('li', null, h('a', { href: '#/bible/' + b.code }, b.name)))))),
         offlineSection(),
@@ -1622,7 +1627,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         note.copy && h('p', { class: 'badge' }, T().olderCopy),
         note.code && h('figure', { class: 'verse' },
           verseText && h('blockquote', null, h('p', null, verseText)),
-          h('figcaption', null, h('a', { href: rangeHref(note) }, rangeLabel(note) + ' · ' + S.abbreviation))),
+          h('figcaption', null, h('a', { href: rangeHref(note) }, rangeLabel(note) + ' · ' + citeOf(note.code)))),
         h('div', { class: 'mynote' }, h('p', { class: 'mynote-label' }, T().noteLabel), h('p', { class: 'mynote-text' }, linkedText(note.text || ''))),
         linkers.length > 0 && [h('h2', null, T().linkedFrom), h('ul', { class: 'backlinks' }, linkers.map((n) => h('li', null, h('a', { href: '#/study/note/' + n.id }, noteName(n)))))],
         h('div', { class: 'actions nav' },
@@ -1903,12 +1908,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     const R = RecordedEngine;
     if (!LS.music || !MusicBed.available() || !window.caches || navigator.onLine === false) return;
     const kept = await R.keptStatus();
-    if (!['ot', 'nt', 'ap'].some((s) => kept[s].n > 0) || await R.musicKept()) return;
+    if (!SHELF_KEYS.some((s) => kept[s].n > 0) || await R.musicKept()) return;
     try { await R.keepShelf('music'); await MusicBed.prime(); } catch (e) { /* tried again at the next start */ }
   }
   function audioSection(row) {
     const R = RecordedEngine;
-    const shelves = ['ot', 'nt', 'ap'];
+    const shelves = SHELF_KEYS;
     const name = (s) => LN().shelfSpoken[s];
     const chaptersIn = (s) => IDX.books.filter((b) => b.shelf === s).reduce((n, b) => n + b.chapters, 0);
     const list = h('ul', { class: 'offline-status' });
@@ -2012,6 +2017,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     else if (name === 'offline') view = offlineView();
     if (!view) view = welcomeView();
 
+    // The translation credit at the foot of the page: Charles on the Other ancient writings shelf.
+    const ow = name === 'bible' && arg && bookInfo(arg) && bookInfo(arg).shelf === 'ow';
+    document.getElementById('credit').textContent = ow ? L.app.owCredit : L.app.translationCredit;
     // Share Jesus is held between two people, so its text is larger.
     document.body.classList.toggle('together', name === 'share');
     document.body.classList.toggle('reading', name === 'bible' || name === 'study');
@@ -2438,7 +2446,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     }
     // What is kept: per shelf, chapters kept and bytes kept.
     async function keptStatus() {
-      const out = { ot: { n: 0, bytes: 0 }, nt: { n: 0, bytes: 0 }, ap: { n: 0, bytes: 0 } };
+      const out = Object.fromEntries(SHELF_KEYS.map((s) => [s, { n: 0, bytes: 0 }]));
       if (!window.caches || !(await caches.has(KEPT))) return out;
       const cache = await caches.open(KEPT);
       for (const req of await cache.keys()) {
@@ -2455,7 +2463,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     }
     let keeping = 0; // downloads running or waiting: one runs at a time
     let queue = Promise.resolve();
-    const removed = { ot: 0, nt: 0, ap: 0, music: 0 }; // counts Remove per shelf: a download running then stops
+    const removed = Object.fromEntries([...SHELF_KEYS, 'music'].map((s) => [s, 0])); // counts Remove per shelf: a download running then stops
     // Bring a shelf's kept recordings up to date: files that are no longer the current version
     // (or no longer published) are removed, and the current version is downloaded.
     // all: download every file of the shelf (Keep); otherwise only files already kept in some
@@ -2504,7 +2512,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       const kept = await keptStatus();
       let got = 0;
       try {
-        for (const s of ['ot', 'nt', 'ap']) if (kept[s].bytes > 0) got += await keepShelf(s, null, false);
+        for (const s of SHELF_KEYS) if (kept[s].bytes > 0) got += await keepShelf(s, null, false);
         if (await musicKept()) got += await keepShelf('music', null, false);
         store.set(CHECKED, String(Date.now()));
       } catch (e) { /* tried again next time */ }
@@ -2908,7 +2916,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           last = Math.max(last || 0, b || a);
           cur = { v: a, text: '' };
           items.push(cur);
-        } else if (typeof t === 'string' && cur) cur.text += t;
+        } else if (typeof t === 'string') {
+          // Text before verse 1 (the Prologue of Jubilees) is read on that shelf, as item 0.
+          if (!cur && info.shelf === 'ow') { cur = { v: 0, text: '' }; items.push(cur); }
+          if (cur) cur.text += t;
+        }
       }
       if (cur) cur.text += ' ';
     }
@@ -2948,7 +2960,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     if (!P.open || !P.list || shownChapter() !== P.code + '/' + P.ch) return;
     const item = P.list[P.i];
     if (!item || item.narr) return;
-    const els = item.v === 0 ? main.querySelectorAll('.text p.k-d') : main.querySelectorAll('.text .vt[data-v="' + item.v + '"]');
+    const zero = bookInfo(P.code).shelf === 'ow' ? '.text > p:first-child' : '.text p.k-d';
+    const els = item.v === 0 ? main.querySelectorAll(zero) : main.querySelectorAll('.text .vt[data-v="' + item.v + '"]');
     els.forEach((e) => e.classList.add('reading-now'));
     const first = els[0];
     if (!first) return;

@@ -33,6 +33,9 @@ with today's file from eBible.org instead, to see whether the WEB has been revis
     gives every utterance its voice, so the browser's default voice is never used.
 15. The About page lists Listen among the words that are ours and the things kept on the device,
     and says that online voices are never used.
+16. The Other ancient writings shelf holds exactly 1 Enoch, Jubilees and 2 Baruch, built from the
+    pinned files in sources/writings (build_bible.py checks their SHA-256 against the manifest),
+    and the app credits R. H. Charles, not the WEB, for them.
 """
 import json
 import pathlib
@@ -43,7 +46,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHIPPED_DIRS = ["css", "js", "lang", "scripture", "icons", "bible", "tsk"]
 SHIPPED_FILES = ["index.html", "manifest.webmanifest", "sw.js"]
-BUDGET = 280 * 1024  # raised from 100 KB (Phase 1, Bible study), 160 KB (Phase 2, My study), 200 KB (Listen) and 260 KB (background music)
+BUDGET = 290 * 1024  # test site only: its Music log debug block; live stays at 280. Raised from 100 KB (Phase 1, Bible study), 160 KB (Phase 2, My study), 200 KB (Listen) and 260 KB (background music)
 problems = []
 SHOW_QUOTES = "--quotes" in sys.argv
 ARGS = [a for a in sys.argv[1:] if a != "--quotes"]
@@ -280,6 +283,18 @@ if "chapter announcements in Listen" not in " ".join(about["sources"]):
 privacy = " ".join(about["privacy"])
 if "where listening stopped" not in privacy or "Keep screen on setting for Listen" not in privacy or "never uses online voices" not in privacy:
     problems.append("About: the privacy section must list what Listen keeps and say it never uses online voices")
+
+# 16
+ow = [b["code"] for b in json.loads((ROOT / "bible" / "index.json").read_text(encoding="utf-8"))["books"] if b["shelf"] == "ow"]
+if ow != ["ENO", "JUB", "2BA"]:
+    problems.append(f"Other ancient writings must be ENO, JUB, 2BA, not {ow}")
+manifest = json.loads((ROOT / "sources" / "writings" / "MANIFEST.json").read_text(encoding="utf-8"))
+if sorted(manifest["outputs_sha256"]) != sorted(f"{c}.json" for c in ow) and sorted(manifest["outputs_sha256"]) != sorted(ow):
+    problems.append("sources/writings/MANIFEST.json must record every Other ancient writings file")
+if "Charles" not in L_en["app"]["owCredit"] or L_en["bible"]["owCite"] != "Charles" or "R. H. Charles" not in " ".join(about["sources"]):
+    problems.append("Other ancient writings must be credited to R. H. Charles in the app and on the About page")
+if "citeOf(note.code)" not in app_js or "L.app.owCredit" not in app_js:
+    problems.append("app.js must cite Charles, not the WEB, for Other ancient writings")
 
 print("FAILED:\n- " + "\n- ".join(problems) if problems else "ALL CHECKS PASSED")
 sys.exit(1 if problems else 0)

@@ -43,7 +43,13 @@ OUT = ROOT / "bible"
 OT = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL".split()
 NT = "MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split()
 AP = "TOB JDT ESG WIS SIR BAR 1MA 2MA 1ES MAN PS2 3MA 2ES 4MA DAG".split()
-SHELVES = [("ot", OT), ("nt", NT), ("ap", AP)]
+# Other ancient writings: R. H. Charles's translations, not part of the WEB. Their cleaned text
+# is pinned in sources/writings/ (made outside this repo from Project Gutenberg's 1 Enoch and our
+# own cleanup of Internet Archive scans); MANIFEST.json records the sources and every checksum.
+OW = "ENO JUB 2BA".split()
+SHELVES = [("ot", OT), ("nt", NT), ("ap", AP), ("ow", OW)]
+WRITINGS = ROOT / "sources" / "writings"
+OW_CHAPTERS = {"ENO": 108, "JUB": 50, "2BA": 87}
 
 # Books whose text before chapter 1 is kept: (book, the heading it starts at).
 KEEP_BEFORE_CHAPTER_1 = {"SIR": "The Prologue of the Wisdom of Jesus the Son of Sirach."}
@@ -162,6 +168,28 @@ def build_book(usfm):
     return code, name, chapters, dropped, label.group(1) if label else None
 
 
+def writings():
+    """The pinned Other ancient writings books, each checked against MANIFEST.json."""
+    manifest = json.loads((WRITINGS / "MANIFEST.json").read_text(encoding="utf-8"))
+    out = {}
+    for code in OW:
+        raw = (WRITINGS / f"{code}.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != manifest["outputs_sha256"][f"{code}.json"]:
+            raise SystemExit(f"sources/writings/{code}.json does not match its checksum in MANIFEST.json")
+        doc = json.loads(raw.decode("utf-8"))
+        if doc["code"] != code or len(doc["chapters"]) != OW_CHAPTERS[code] or manifest["stats"][code]["chapters"] != OW_CHAPTERS[code]:
+            raise SystemExit(f"sources/writings/{code}.json: unexpected content")
+        for ch in doc["chapters"]:
+            nums = [t for blk in ch["b"] for t in blk[1:] if isinstance(t, int)]
+            if nums != list(range(1, len(nums) + 1)):
+                raise SystemExit(f"sources/writings/{code}.json chapter {ch['n']}: verses not in order")
+            text = " ".join(t for blk in ch["b"] for t in blk[1:] if isinstance(t, str))
+            if re.search(r"[\[\]〚〛⌜⌝†‹›=_^]|\d+\s*[a-z]\)", text):
+                raise SystemExit(f"sources/writings/{code}.json chapter {ch['n']}: an editorial mark is left")
+        out[code] = (doc["name"], doc["chapters"], None)
+    return out
+
+
 def extract(zip_bytes):
     zf = zipfile.ZipFile(io.BytesIO(zip_bytes))
     books = {}
@@ -178,6 +206,7 @@ def extract(zip_bytes):
         raise SystemExit(f"book list differs: {sorted(set(books) ^ set(wanted))}")
     if len(dropped) != len(LEFT_OUT_NOTES):
         raise SystemExit(f"expected to leave out {len(LEFT_OUT_NOTES)} notes, left out {len(dropped)}")
+    books.update(writings())
     files = {}
     index = []
     for shelf, codes in SHELVES:

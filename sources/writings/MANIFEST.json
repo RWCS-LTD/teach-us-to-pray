@@ -1,0 +1,63 @@
+{
+ "ENO": {
+  "name": "1 Enoch",
+  "translation": "R. H. Charles, The Book of Enoch (second edition of his translation, Oxford, 1912), as reprinted by SPCK, Translations of Early Documents (first published 1917)",
+  "text_from": "Project Gutenberg eBook #77935, https://www.gutenberg.org/ebooks/77935",
+  "checked_against": "https://archive.org/details/bookofenoch0000unse (SPCK, tenth impression 1962): OCR compared word by word; three typing slips corrected (27:2, 60:25, 89:47)",
+  "source_sha256": {
+   "gutenberg-77935/pg77935.txt": "10d325355a810badf67bbbd1fe6bda77dc6e294eae78c2f6c69290188af45b14"
+  }
+ },
+ "JUB": {
+  "name": "Jubilees",
+  "translation": "R. H. Charles, The Book of Jubilees (his 1902 translation, A. & C. Black), as printed by SPCK, Translations of Early Documents (1917). The SPCK preface calls it a reprint, but its verbs use older forms where 1902 has modern ones (doth/does, defileth/defiles, ate/eat); we follow the SPCK text",
+  "proofread_against": "https://archive.org/details/bookofjubileesor00char (1902) and https://archive.org/details/apocryphapseudep0002rhch_w1w3 (1913): differences listed word by word and each checked on the SPCK page image",
+  "text_from": "Our own cleanup of three Internet Archive scans of the SPCK edition: https://archive.org/details/bookofjubileesor01char, https://archive.org/details/bookofjubileesof0000rhch, https://archive.org/details/bookofjubileesor0000rhch_t6f6 (word-by-word vote; hand corrections checked against page images)",
+  "source_sha256": {
+   "bookofjubileesof0000rhch/bookofjubileesof0000rhch_djvu.txt": "860db5ba329ecdf8e6064fcc729c0eb8610f251f53ba6d688a16bdf47ab4e155",
+   "bookofjubileesor0000rhch_t6f6/bookofjubileesor0000rhch_t6f6_djvu.txt": "0e1e9ccb17eecfd6b57c9106299cd311ea490115ec6cdab23bad925a00959824",
+   "bookofjubileesor01char/bookofjubileesor01char_djvu.txt": "2832a6254614cb59fcec82d1b52f8d2258063af0eb089580d41c91eeacc7d10d",
+   "bookofjubileesof0000rhch/bookofjubileesof0000rhch_hocr.html": "197a8196ed05b341a5f1d232460a42e63658e363c2c19b377725e0661493e719",
+   "bookofjubileesor0000rhch_t6f6/bookofjubileesor0000rhch_t6f6_hocr.html": "2d9ba40a75a50761b623b7c759d2e74bdb42f2149289539f61ce3421cd1a3eff",
+   "bookofjubileesor01char/bookofjubileesor01char_hocr.html": "da6911729d4a15f5401f67a5cfaefeab2c094de5dd124596280c1506d857b32f"
+  }
+ },
+ "2BA": {
+  "name": "2 Baruch",
+  "translation": "R. H. Charles, The Apocalypse of Baruch (his 1896 translation, with the improvements and corrections of his 1913 Apocrypha and Pseudepigrapha of the Old Testament, vol. ii), as reprinted by SPCK, Translations of Early Documents (1918; first edition 1917)",
+  "text_from": "Our own cleanup of three Internet Archive scans: https://archive.org/details/apocalypseofbaru00cha, https://archive.org/details/apocalypseofbaru00char, https://archive.org/details/bwb_C0-AYL-262 (word-by-word vote; hand corrections checked against page images)",
+  "proofread_against": "https://archive.org/details/apocalypseofbaru00charuoft (1896): differences listed word by word and each checked on the SPCK page image",
+  "missing": "27:8 is lost in the surviving text (Charles prints only \"[Wanting.]\"); it is shown as \"8 …\" and not read aloud",
+  "source_sha256": {
+   "apocalypseofbaru00cha/apocalypseofbaru00cha_djvu.txt": "0af8508702b61b8b8e561aef0f759de827bf77ddb56395a302210956ad5fae4b",
+   "apocalypseofbaru00char/apocalypseofbaru00char_djvu.txt": "6d737bf36cee50419174d5f0ff53066ee7c95086c34c8ca47e77335764d484e8",
+   "bwb_C0-AYL-262/bwb_C0-AYL-262_djvu.txt": "9e553160c9dbb5f40f345857b887f0e8aa4cfa5f1c16530889a16b8266727c65",
+   "apocalypseofbaru00cha/apocalypseofbaru00cha_hocr.html": "943bef78449a538618ccaa719cc7a33624d5241bdae003c3d7803280661d1832",
+   "apocalypseofbaru00char/apocalypseofbaru00char_hocr.html": "3dbaf73206618f3c8af4eb45596d5edf842e43d5324dd372cd5072e36e74dc04",
+   "bwb_C0-AYL-262/bwb_C0-AYL-262_hocr.html": "7823525953802c5219f1b446e89bf2a6a3e67a790d7d8393695f9b8298bb9baa"
+  }
+ },
+ "main_text_only": "Footnotes, headings, margin dates, Charles's editorial marks and notes, and the parallel Greek renderings in 1 Enoch are left out. Words Charles printed in brackets are kept without the brackets. Names use plain spellings (accents and long marks removed).",
+ "outputs_sha256": {
+  "ENO.json": "a434d84906688d66c753dec4dcd32906cf98d269acc2f081d3cf82596f026085",
+  "JUB.json": "cde9f910685b54342f54fc0c6170f90055945cb3e135266de1b0eb3cd97ef045",
+  "2BA.json": "bba8d6abedb2dd3c09f5cf6732890d8aca85c2f6084ead4f5c6ecfe4dee15aab"
+ },
+ "stats": {
+  "ENO": {
+   "chapters": 108,
+   "verses": 1063,
+   "words": 36136
+  },
+  "JUB": {
+   "chapters": 50,
+   "verses": 1307,
+   "words": 51213
+  },
+  "2BA": {
+   "chapters": 87,
+   "verses": 697,
+   "words": 18272
+  }
+ }
+}
