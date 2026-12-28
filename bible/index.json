@@ -3,7 +3,7 @@
  "abbreviation": "WEB",
  "license": "Public Domain",
  "source": "https://eBible.org/Scriptures/eng-web_usfm.zip",
- "version": "ef036cedd3",
+ "version": "436f2947e2",
  "books": [
   {
    "code": "GEN",
@@ -740,27 +740,27 @@
    "name": "1 Enoch",
    "shelf": "ow",
    "chapters": 108,
-   "size": 209237,
-   "download": 60062,
-   "sha256": "ac1546d68900e8fb"
+   "size": 209086,
+   "download": 60000,
+   "sha256": "f1fbc30c5c44cdc4"
   },
   {
    "code": "JUB",
    "name": "Jubilees",
    "shelf": "ow",
    "chapters": 50,
-   "size": 274900,
-   "download": 80710,
-   "sha256": "ccc0042d847d4a4e"
+   "size": 274799,
+   "download": 80581,
+   "sha256": "b9bb4cbf62215a78"
   },
   {
    "code": "2BA",
    "name": "2 Baruch",
    "shelf": "ow",
    "chapters": 87,
-   "size": 103599,
-   "download": 33094,
-   "sha256": "5022d505a2cdac20"
+   "size": 103608,
+   "download": 33090,
+   "sha256": "8c89c7814f6d2b5f"
   }
  ]
 }

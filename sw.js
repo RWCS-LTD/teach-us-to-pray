@@ -8,7 +8,7 @@
  * a phone survive app updates and are replaced only when the Bible files change.
  * Cross-reference files (tsk/<CODE>.json) are kept the same way, in TSK. */
 const CACHE = 'teach-us-to-pray-v39';
-const BIBLE = 'teach-us-to-pray-bible-ef036cedd3';
+const BIBLE = 'teach-us-to-pray-bible-436f2947e2';
 const TSK = 'teach-us-to-pray-tsk-e0305c51f1';
 const FILES = [
   './',
