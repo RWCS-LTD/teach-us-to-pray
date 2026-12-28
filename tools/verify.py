@@ -8,8 +8,11 @@ with today's file from eBible.org instead, to see whether the WEB has been revis
 2. Every verse reference in every language file exists in its Scripture file.
 3. The service worker lists exactly the files that are shipped, except the books of
    the Bible, which the app keeps on the device when they are opened.
-4. The core app (everything except the books of the Bible) stays small: less than 280 KB.
-   This is a check on ourselves, not a promise made in the app.
+4. The core app (everything except the books of the Bible) stays small: less than 100 KB
+   compressed, which is about what a visit downloads, since the site is served compressed.
+   Each file is measured with gzip at level 9, so the figure is approximate: the server's
+   compression differs a little. The raw total is printed too. This is a check on
+   ourselves, not a promise made in the app.
 5. No core file contains the doxology, and no code file contains cookie code or an
    outside address. The page allows requests to its own site only (Content-Security-Policy),
    and every fetch in the code is to a file of the app. The books of the Bible are
@@ -37,6 +40,7 @@ with today's file from eBible.org instead, to see whether the WEB has been revis
     pinned files in sources/writings (build_bible.py checks their SHA-256 against the manifest),
     and the app credits R. H. Charles, not the WEB, for them.
 """
+import gzip
 import json
 import pathlib
 import re
@@ -46,7 +50,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHIPPED_DIRS = ["css", "js", "lang", "scripture", "icons", "bible", "tsk"]
 SHIPPED_FILES = ["index.html", "manifest.webmanifest", "sw.js"]
-BUDGET = 290 * 1024  # test site only: its Music log debug block; live stays at 280. Raised from 100 KB (Phase 1, Bible study), 160 KB (Phase 2, My study), 200 KB (Listen) and 260 KB (background music)
+BUDGET = 100 * 1024  # compressed (gzip level 9, per file). Was a raw limit: 100 KB (Phase 1, Bible study), 160 KB (My study), 200 KB (Listen), 260 KB (background music), 280 KB
 problems = []
 SHOW_QUOTES = "--quotes" in sys.argv
 ARGS = [a for a in sys.argv[1:] if a != "--quotes"]
@@ -196,8 +200,9 @@ sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 listed = set(re.findall(r"^  '([^']+\.[a-z]+)',$", sw, re.M))
 if names - {"sw.js"} != listed:
     problems.append(f"sw.js file list differs: {sorted((names - {'sw.js'}) ^ listed)}")
-total = sum(p.stat().st_size for p in core)
-print(f"core app: {total / 1024:.1f} KB of {BUDGET // 1024} KB in {len(core)} files")
+raw = sum(p.stat().st_size for p in core)
+total = sum(len(gzip.compress(p.read_bytes(), 9, mtime=0)) for p in core)
+print(f"core app: {total / 1024:.1f} KB compressed of {BUDGET // 1024} KB ({raw / 1024:.1f} KB raw) in {len(core)} files")
 print(f"books and cross-references: {sum(p.stat().st_size for p in books) / 1e6:.1f} MB in {len(books)} files")
 if total > BUDGET:
     problems.append("core app over the size budget")

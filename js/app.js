@@ -1324,7 +1324,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
   // One reference: a button that previews the verse in WEB text, a link for a span of chapters
   // (too long to preview), or plain text when it matches no verse in the WEB.
-  function xrefItem(r) {
+  function xrefItem(r, fmt) {
     if (r[0] === '?') return h('li', { class: 'xref-plain' }, r.slice(1));
     const [shown, target] = r.split('=');
     const x = parseXref(target || shown);
@@ -1351,7 +1351,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           box.replaceChildren(h('p', { class: 'hint' }, fill(B().notHere, { book: bookInfo(x.code).name })));
         }
       },
-    }, xrefLabel(label));
+    }, fmt ? fill(fmt, { ref: xrefLabel(label) }) : xrefLabel(label));
     li.append(btn);
     return li;
   }
@@ -1359,7 +1359,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   const FIRST_REFS = 5;
   function xrefGroups(groups) {
     return groups.map(([heading, refs]) => {
-      const list = h('ul', { class: 'xref-list' }, refs.slice(0, FIRST_REFS).map(xrefItem));
+      const list = h('ul', { class: 'xref-list' }, refs.slice(0, FIRST_REFS).map((r) => xrefItem(r)));
       const more = refs.length > FIRST_REFS && h('button', {
         type: 'button', class: 'btn small',
         onclick: (e) => { refs.slice(FIRST_REFS).forEach((r) => list.append(xrefItem(r))); e.currentTarget.remove(); },
@@ -1370,9 +1370,16 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     });
   }
 
+  // Our own cross-references, shown apart from the TSK's under their own line (the About page says so).
+  const OURS = { 'JUD 1:14': 'ENO 1:9', 'JUD 1:15': 'ENO 1:9', 'ENO 1:9': 'JUD 1:14-15' };
+  const oursPart = (key) => OURS[key] && h('div', { class: 'xref-group' }, h('p', { class: 'xref-source' }, X().ours),
+    h('ul', { class: 'xref-list' }, xrefItem(OURS[key], X().compare)));
+
   // The closed "Cross-references" section in a verse panel. It loads the book's file when opened.
   function xrefSection(info, ch, v) {
-    if (!TSKI || !tskInfo(info.code)) return null;
+    const ours = oursPart(info.code + ' ' + ch + ':' + v);
+    const tsk = TSKI && tskInfo(info.code);
+    if (!tsk && !ours) return null;
     const body = h('div', { class: 'xref-body' });
     let loaded = false;
     const section = h('details', {
@@ -1380,6 +1387,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       ontoggle: async () => {
         if (!section.open || loaded) return;
         loaded = true;
+        if (!tsk) return body.replaceChildren(ours);
         body.replaceChildren(h('p', { class: 'status' }, fill(B().opening, { book: info.name })));
         try {
           const data = await getXrefs(info.code);
@@ -1387,11 +1395,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           body.replaceChildren(...[
             h('p', { class: 'xref-source' }, X().source),
             groups.some((g) => g[0]) && h('p', { class: 'hint' }, X().kjv),
-            xrefGroups(groups)].flat().filter(Boolean));
+            xrefGroups(groups), ours].flat().filter(Boolean));
           section.scrollIntoView({ block: 'nearest' });
         } catch (e) {
           loaded = false;
-          body.replaceChildren(h('p', { class: 'hint' }, fill(X().notHere, { book: info.name })));
+          body.replaceChildren(...[h('p', { class: 'hint' }, fill(X().notHere, { book: info.name })), ours].filter(Boolean));
         }
       },
     }, h('summary', null, X().heading), body);
