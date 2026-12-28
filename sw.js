@@ -29,9 +29,31 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
+// After a Bible update, kept books that are unchanged (checksum in bible/index.json) move to BIBLE.
+async function carryBooks(names) {
+  const old = names.filter((n) => n.startsWith('teach-us-to-pray-bible-') && n !== BIBLE);
+  if (!old.length) return;
+  try {
+    const sha = {};
+    for (const b of (await (await caches.match('bible/index.json', { cacheName: CACHE })).json()).books) sha[b.code] = b.sha256;
+    const to = await caches.open(BIBLE);
+    for (const n of old) {
+      const from = await caches.open(n);
+      for (const req of await from.keys()) {
+        const code = req.url.split('/').pop().replace(/\.json$/, '');
+        if (!sha[code] || await to.match(req)) continue;
+        const res = await from.match(req);
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer()));
+        if (Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('').startsWith(sha[code])) await to.put(req, res);
+      }
+    }
+  } catch (e) { /* the books are downloaded again when opened */ }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
+      .then((names) => carryBooks(names).then(() => names))
       .then((names) => Promise.all(names.filter((n) => n !== CACHE && n !== BIBLE && n !== TSK && !n.startsWith('teach-us-to-pray-audio-')).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
