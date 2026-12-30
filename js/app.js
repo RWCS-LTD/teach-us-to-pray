@@ -297,8 +297,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         render(true);
       },
     }, L.draft.erase);
-    const section = h('section', { class: 'draft', 'aria-labelledby': 'draft-heading' },
-      h('h2', { id: 'draft-heading' }, L.draft.heading),
+    // Closed unless the draft is being kept or there is news about it.
+    const section = h('details', { class: 'draft', open: keep || !!flash },
+      h('summary', null, L.draft.heading),
       h('label', { class: 'check', for: 'keep' }, box, h('span', null, L.draft.toggle)),
       h('p', { class: 'hint', id: 'keep-hint' }, L.draft.explain),
       erase,
@@ -328,10 +329,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     // Someone who has been reading carries on with one tap.
     const [pCode, pCh] = (store.get(PLACE_KEY) || '').split('/');
     const placeBook = pCode && IDX && bookInfo(pCode);
+    const saved = STUDY.bookmarks.length + STUDY.notes.length;
     return {
       nodes: [
-        placeBook && h('p', { class: 'continue-top' }, h('a', { class: 'btn', href: '#/bible/' + pCode + '/' + pCh },
-          fill(B().continue, { ref: chapterTitle(placeBook, pCh) }))),
+        (placeBook || listenPlace()) && h('div', { class: 'continue-top' },
+          placeBook && h('a', { class: 'btn', href: '#/bible/' + pCode + '/' + pCh }, fill(B().continue, { ref: chapterTitle(placeBook, pCh) })),
+          listenContinue(LN().continueListening)),
         h('h1', null, w.heading),
         w.verses.map((r) => passage([r])),
         paragraphs(w.body),
@@ -340,6 +343,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           choice('#/guide', w.byMyself, w.byMyselfHint, 'primary', fixDay),
           choice('#/share', L.share.name, w.shareHint, '')),
         h('p', null, h('a', { href: '#/why' }, w.whyLink)),
+        h('p', { class: 'home-more' }, h('a', { href: '#/bible' }, w.readBible),
+          saved > 0 && h('a', { href: '#/study' }, fill(w.myStudy, { n: saved }))),
         draftSection(),
       ],
     };
@@ -954,6 +959,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           placeBook && h('a', { class: 'btn primary', href: '#/bible/' + pCode + '/' + pCh },
             fill(B().continue, { ref: chapterTitle(placeBook, pCh) })),
           h('a', { class: 'btn', href: '#/study' }, T().myStudy), listenContinue()),
+        h('p', { class: 'hint' }, B().canonLine),
+        h('nav', { class: 'shelf-jump', 'aria-label': B().shelvesLabel }, SHELF_KEYS.map((k) => h('button', {
+          type: 'button', class: 'xref-link',
+          onclick: () => { const to = document.getElementById('shelf-' + k); to.tabIndex = -1; to.scrollIntoView(); to.focus({ preventScroll: true }); },
+        }, B().shelves[k]))),
         h('form', {
           class: 'bible-form',
           onsubmit: (e) => {
@@ -1069,6 +1079,22 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return wrap;
   }
 
+  // "Saved on this device" and "Tap a verse number", in one line. Once closed, what it said
+  // stays closed on this device.
+  function tipLine(saved, tip) {
+    if (!saved && !tip) return null;
+    return h('p', { class: 'tip dismissible' }, h('span', null, [saved && '✓ ' + B().saved, tip && T().tip].filter(Boolean).join(' ')),
+      h('button', {
+        type: 'button', class: 'dismiss', 'aria-label': B().close,
+        onclick: (e) => {
+          if (saved) store.set(HIDE_SAVED_KEY, '1');
+          if (tip) store.set(HIDE_TIP_KEY, '1');
+          e.currentTarget.parentElement.remove();
+          main.querySelector('h1').focus();
+        },
+      }, '×'));
+  }
+
   function chapterView(info, ch, verse) {
     const ready = BOOKS.get(info.code);
     const build = (book) => {
@@ -1096,17 +1122,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           h('p', { class: 'shelf' }, B().shelves[info.shelf]),
           h('h1', null, chapterTitle(info, ch)),
           listenSlot(info, ch),
-          // Once closed, the line stays closed on this device. "Not on this device yet" always shows.
-          book.saved && store.get(HIDE_SAVED_KEY) !== '1' && h('p', { class: 'saved-line dismissible' }, B().saved,
-            h('button', {
-              type: 'button', class: 'dismiss', 'aria-label': B().close,
-              onclick: (e) => { store.set(HIDE_SAVED_KEY, '1'); e.currentTarget.parentElement.remove(); main.querySelector('h1').focus(); },
-            }, '×')),
-          store.get(HIDE_TIP_KEY) !== '1' && h('p', { class: 'tip dismissible' }, T().tip,
-            h('button', {
-              type: 'button', class: 'dismiss', 'aria-label': B().close,
-              onclick: (e) => { store.set(HIDE_TIP_KEY, '1'); e.currentTarget.parentElement.remove(); main.querySelector('h1').focus(); },
-            }, '×')),
+          tipLine(book.saved && store.get(HIDE_SAVED_KEY) !== '1', store.get(HIDE_TIP_KEY) !== '1'),
           chapterText(book, chapter),
           h('div', { class: 'actions' },
             h('a', { class: 'btn', href: '#/bible' }, B().books),
@@ -1498,14 +1514,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return out;
   }
 
-  // Bookmarks and notes drawn into a chapter: tint, a hidden "Bookmarked: …" for screen readers,
+  // Bookmarks and notes drawn into a chapter: tint, the bookmark's name,
   // and a small button after a verse that has a note.
   function markChapter(wrap, code, ch) {
     const spans = (v) => [...wrap.querySelectorAll('.vt[data-v="' + v + '"]')];
     for (const b of STUDY.bookmarks.filter((x) => x.code === code && x.ch === ch)) {
       for (let v = b.v1; v <= (b.v2 || b.v1); v++) spans(v).forEach((s) => s.classList.add('mark', 'mark-' + b.color));
       const first = spans(b.v1)[0];
-      if (first) first.prepend(h('span', { class: 'visually-hidden' }, fill(T().bookmarked, { name: colorName(b.color) }) + '. '));
+      // Screen readers hear "Bookmarked: name."; the name is also shown, so colour is not the only sign.
+      const [before, after] = T().bookmarked.split('{name}');
+      if (first) first.prepend(h('span', { class: 'mark-name' }, h('span', { class: 'visually-hidden' }, before),
+        h('span', { class: 'dot dot-' + b.color, 'aria-hidden': 'true' }), colorName(b.color), h('span', { class: 'visually-hidden' }, after + '. ')));
     }
     for (const n of STUDY.notes.filter((x) => x.code === code && x.ch === ch)) {
       const last = spans(n.v2 || n.v1).pop();
@@ -1715,15 +1734,42 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     render(false);
   }
 
+  // The first words of a bookmarked verse, only from a book already on this device: My study
+  // never downloads anything. A book not here says "Open to read".
+  const KEPT_VERSES = new Map();
+  function keptVerses(code) {
+    if (BOOKS.has(code)) return Promise.resolve(versesOf(BOOKS.get(code)));
+    if (!KEPT_VERSES.has(code)) {
+      KEPT_VERSES.set(code, keptHere('bible/' + code + '.json').then((r) => (r ? r.json().then(versesOf) : null)).catch(() => null));
+    }
+    return KEPT_VERSES.get(code);
+  }
+  function excerpt(b) {
+    const box = h('span', { class: 'excerpt' });
+    keptVerses(b.code).then((verses) => {
+      const x = verses && verses.find((t) => t.ch === b.ch && parseInt(String(t.v), 10) === b.v1);
+      const words = x ? x.text.split(' ') : [];
+      if (!words.join('')) { box.className = 'excerpt cue'; box.textContent = T().openToRead; return; }
+      box.textContent = words.length > 12 ? words.slice(0, 12).join(' ') + '…' : x.text;
+    });
+    return box;
+  }
+  // "22 November 2026"
+  const longDate = (d) => d.getDate() + ' ' + d.toLocaleDateString(L.meta.lang, { month: 'long' }) + ' ' + d.getFullYear();
+
   function myStudyView() {
     const status = h('p', { class: 'status', role: 'status' }, flash);
     flash = '';
     const search = h('input', { type: 'search', id: 'notes-q', autocomplete: 'off', spellcheck: 'false' });
     const notes = [...STUDY.notes].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     const items = notes.map((n) => {
+      const line = (n.text || '').trim().split('\n')[0].replace(/\[\[([^\]\n]+)\]\]/g, '$1').trim();
+      const when = n.updated && !isNaN(new Date(n.updated)) ? longDate(new Date(n.updated)) : '';
+      const meta = [when, line && line !== noteName(n) && (line.length > 80 ? line.slice(0, 80) + '…' : line)].filter(Boolean).join(' · ');
       const li = h('li', null, h('a', { href: '#/study/note/' + n.id }, noteName(n)),
         n.code && h('span', { class: 'muted' }, ' · ' + rangeLabel(n)),
-        n.copy && h('span', { class: 'badge' }, T().olderCopy));
+        n.copy && h('span', { class: 'badge' }, T().olderCopy),
+        meta && h('span', { class: 'note-meta' }, meta));
       li.dataset.text = ((n.title || '') + ' ' + (n.text || '')).toLowerCase();
       return li;
     });
@@ -1735,8 +1781,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'offscreen', 'aria-hidden': 'true', tabindex: '-1' });
     const backupStatus = h('p', { class: 'status', role: 'status' });
     fileInput.addEventListener('change', () => { if (fileInput.files[0]) openBackup(fileInput.files[0], backupStatus); fileInput.value = ''; });
-    // "22 November 2026"
-    const longDate = (d) => d.getDate() + ' ' + d.toLocaleDateString(L.meta.lang, { month: 'long' }) + ' ' + d.getFullYear();
     const last = STUDY.lastBackup ? longDate(new Date(STUDY.lastBackup)) : T().never;
     const marks = COLORS.map((c) => [c, STUDY.bookmarks.filter((b) => b.color === c).sort(byOrder)]).filter(([, list]) => list.length);
     return {
@@ -1749,7 +1793,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         h('h2', null, T().bookmarks),
         marks.length ? marks.map(([c, list]) => h('div', { class: 'group' },
           h('p', { class: 'gl' }, h('span', { class: 'dot dot-' + c, 'aria-hidden': 'true' }), colorName(c)),
-          h('ul', null, list.map((b) => h('li', null, h('a', { href: rangeHref(b) }, rangeLabel(b)))))))
+          h('ul', null, list.map((b) => h('li', null, h('a', { href: rangeHref(b) }, rangeLabel(b)), excerpt(b))))))
           : h('p', { class: 'muted' }, T().noBookmarks),
         h('details', { class: 'names-form' }, h('summary', null, T().nameColors),
           h('div', { class: 'name-grid' }, COLORS.map((c, i) => h('div', { class: 'name-row' }, h('span', { class: 'dot dot-' + c, 'aria-hidden': 'true' }), names[i]))),
@@ -1801,7 +1845,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
   // The files the service worker stores on the first visit: the whole of Pray by myself and
   // Share Jesus. Must equal FILES in sw.js (tools/verify.py checks this).
-  const APP_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'lang/en.json', 'scripture/en-web.json',
+  const APP_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theme.js', 'lang/en.json', 'scripture/en-web.json',
     'bible/index.json', 'tsk/index.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
   const O = () => L.offline;
   const offlineSizes = () => ({
@@ -2031,6 +2075,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     // Share Jesus is held between two people, so its text is larger.
     document.body.classList.toggle('together', name === 'share');
     document.body.classList.toggle('reading', name === 'bible' || name === 'study');
+    // The header link for this screen is marked. Use offline has none; every other screen is Pray's.
+    const here = ['bible', 'study', 'about', 'offline'].includes(name) ? name : 'pray';
+    for (const k of ['pray', 'bible', 'study', 'about']) {
+      const a = document.getElementById(k + '-link');
+      if (k === here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }
     // A book that is not open yet: show "Opening…" until it is ready.
     if (typeof view.then === 'function') {
       show(view.loading, moveFocus);
@@ -3346,8 +3396,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     });
     return box;
   }
-  // "Continue from" on the Bible study home screen, after listening stopped.
-  function listenContinue() {
+  // "Continue from" on the Bible study home screen ("Continue listening at" on the start screen),
+  // after listening stopped.
+  function listenContinue(label) {
     const box = h('span', { class: 'listen-continue' });
     const place = listenPlace();
     if (!place || !engine.available()) return box;
@@ -3361,7 +3412,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           location.hash = '#/bible/' + place.code + '/' + place.ch;
           startListening(place.code, place.ch, place.v);
         },
-      }, fill(LN().continueFrom, { ref: place.ref })));
+      }, fill(label || LN().continueFrom, { ref: place.ref })));
     });
     return box;
   }
@@ -3411,6 +3462,29 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     }, 2000);
   }
 
+  /* ---------- Display: theme and text size (applied early by js/theme.js) ---------- */
+
+  const DISPLAY_KEY = 'teach-us-to-pray-display'; // { theme: 'light' | 'dark', size: 'l' | 'xl' }; nothing kept for System and Standard
+  function displayChoice() {
+    const D = L.display;
+    let d = {};
+    try { d = JSON.parse(store.get(DISPLAY_KEY)) || {}; } catch (e) { /* defaults */ }
+    const root = document.documentElement;
+    const group = (key, legend, options) => h('fieldset', null, h('legend', null, legend), options.map(([value, label]) => h('label', null,
+      h('input', {
+        type: 'radio', name: 'display-' + key, value, checked: (d[key] || '') === value,
+        onchange: () => {
+          d[key] = value;
+          if (value) root.dataset[key] = value; else delete root.dataset[key];
+          const kept = Object.fromEntries(Object.entries(d).filter(([, v]) => v));
+          store.set(DISPLAY_KEY, Object.keys(kept).length ? JSON.stringify(kept) : null);
+        },
+      }), label)));
+    document.getElementById('display-slot').replaceChildren(h('details', { class: 'display' }, h('summary', null, D.heading),
+      group('theme', D.theme, [['', D.system], ['light', D.light], ['dark', D.dark]]),
+      group('size', D.size, [['', D.standard], ['l', D.large], ['xl', D.larger]])));
+  }
+
   async function start() {
     const wanted = (navigator.languages || [navigator.language || '']).map((l) => l.slice(0, 2).toLowerCase());
     const lang = wanted.find((l) => LANGS.includes(l)) || LANGS[0];
@@ -3424,8 +3498,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     document.documentElement.dir = L.meta.dir;
     document.querySelector('meta[name="description"]').content = L.app.description;
     document.getElementById('brand').textContent = L.app.name;
-    document.getElementById('about-link').textContent = L.nav.about;
+    document.getElementById('pray-link').textContent = L.nav.pray;
     document.getElementById('bible-link').textContent = L.nav.bible;
+    document.getElementById('study-link').textContent = L.nav.study;
+    document.getElementById('about-link').textContent = L.nav.about;
+    displayChoice();
     document.getElementById('credit').textContent = L.app.translationCredit;
     document.getElementById('offline-link').textContent = L.nav.offline;
     const skip = document.getElementById('skip');

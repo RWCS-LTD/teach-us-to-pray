@@ -1,35 +1,33 @@
-/* The "Calm" look, chosen at review of the Phase 0 mock-ups (2026-11-22).
- * System fonts only: serif for Scripture, plain type for everything else. */
+/* The "Calm" look, chosen at review of the Phase 0 mock-ups (2026-11-22), warmed to a quiet
+ * reading room (2026-12-30). System fonts only: serif for Scripture, plain type for everything else.
+ * Theme: the device's, unless Display (footer) chose Light or Dark: js/theme.js sets data-theme
+ * and data-size on <html> before the page is drawn. */
 :root {
-  --bg: #f4f6f3;
-  --surface: #ffffff;
-  --text: #1e2420;
-  --muted: #56615a;
-  --line: #dbe2dc;
-  --accent: #2f6450;
-  --on-accent: #ffffff;
-  --danger: #8a1c1c;
-  --note: #eef3ef;
-  --shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  --bg: #f7f4ec; --surface: #fffefa; --text: #252a26; --muted: #545e57; --line: #ddd8cc; --accent: #244a3b; --on-accent: #ffffff;
+  --danger: #8a1c1c; --note: #e8eee7; --shadow: none; --rule: #b3975b; color-scheme: light;
+  --m-gold: #f6e7b0; --m-blue: #d6e4f7; --m-green: #d8ecd9; --m-rose: #f5dbe0; --m-purple: #e6ddf3; --m-gray: #e4e2dd;
+  --d-gold: #8f6a08; --d-blue: #2f6fbf; --d-green: #3c8a4a; --d-rose: #b8475d; --d-purple: #7351a8; --d-gray: #77736b;
   --radius: 14px;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: light dark;
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #1a211d; --text: #e6ece7; --muted: #aab8ae; --line: #2f3a33; --accent: #8fd0b4; --on-accent: #0d241b;
+  --danger: #f2a3a3; --note: #1f2823; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
+  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #1d3a22; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #33312d;
+  --d-gold: #e8c45a; --d-blue: #7fb0ef; --d-green: #7cc98a; --d-rose: #ec8fa1; --d-purple: #b49be0; --d-gray: #b5b0a6;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111613;
-    --surface: #1a211d;
-    --text: #e6ece7;
-    --muted: #aab8ae;
-    --line: #2f3a33;
-    --accent: #8fd0b4;
-    --on-accent: #0d241b;
-    --danger: #f2a3a3;
-    --note: #1f2823;
-    --shadow: none;
+  :root:not([data-theme]) {
+  --bg: #111613; --surface: #1a211d; --text: #e6ece7; --muted: #aab8ae; --line: #2f3a33; --accent: #8fd0b4; --on-accent: #0d241b;
+  --danger: #f2a3a3; --note: #1f2823; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
+  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #1d3a22; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #33312d;
+  --d-gold: #e8c45a; --d-blue: #7fb0ef; --d-green: #7cc98a; --d-rose: #ec8fa1; --d-purple: #b49be0; --d-gray: #b5b0a6;
   }
 }
+html[data-size="l"] { font-size: 112.5%; }
+html[data-size="xl"] { font-size: 125%; }
+::selection { background: var(--m-green); color: var(--text); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -56,17 +54,25 @@ header.site {
   border-bottom: 1px solid var(--line);
 }
 header.site a { padding: .5rem 0; text-decoration: none; }
-.site-links { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.site-links { display: flex; flex-wrap: wrap; gap: 0 1.15rem; }
+.site-links a[aria-current="page"] { color: var(--text); text-decoration: underline 2px var(--rule); text-underline-offset: .4em; }
 .brand { font-weight: 700; color: var(--text); }
 main { padding-top: 1.25rem; padding-bottom: 2rem; min-height: 70vh; }
 main:focus { outline: none; }
 footer.site { padding-bottom: 2rem; color: var(--muted); font-size: .9rem; }
+.display { margin: 0 0 1rem; }
+.display summary { font-weight: 600; }
+.display fieldset { border: 0; padding: 0; margin: 0 0 .5rem; display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.display legend { padding: 0; font-weight: 600; color: var(--text); }
+.display label { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--text); }
+.display input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--accent); }
 
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-h1 { font-size: 1.75rem; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; margin: .25rem 0 1rem; }
+h1 { font-size: 1.75rem; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; margin: .25rem 0 1.1rem; }
+h1::after { content: ""; display: block; width: 2.5rem; height: 2px; margin-top: .55rem; background: var(--rule); }
 h1:focus { outline: none; }
-h2 { font-size: .9rem; margin: 1.75rem 0 .5rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; font-weight: 650; line-height: 1.3; }
 p { margin: 0 0 1rem; }
 
 .skip { position: absolute; left: -999rem; }
@@ -116,7 +122,7 @@ textarea.short { min-height: 6rem; }
 .cues ul { margin: 0; padding-left: 1.2rem; }
 .cues li { color: var(--text); }
 .standout { font-size: 1.15rem; font-weight: 600; line-height: 1.45; }
-h2.small { margin: .9rem 0 .4rem; font-size: .8rem; }
+h2.small { margin: .9rem 0 .4rem; font-size: .95rem; color: var(--muted); }
 .ask .verse { margin-bottom: .5rem; }
 .ask .hint { margin: .6rem 0 0; }
 .ask + .hint { margin-top: .6rem; }
@@ -200,7 +206,6 @@ body.together .verse blockquote { font-size: 1.25rem; }
 .shelf { margin: 0 0 .25rem; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
 .saved-line { color: var(--muted); font-size: .9rem; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); }
 .saved-line::before { content: "✓ "; }
-.saved-line.dismissible { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-right: .25rem; }
 .dismiss { flex: none; width: 2.75rem; height: 2.75rem; margin: -.4rem 0; font: 1.4rem/1 var(--sans); color: var(--muted); background: none; border: 0; border-radius: 999px; cursor: pointer; }
 .dismiss:hover { background: var(--note); color: var(--text); }
 .offline-section { margin-top: 2rem; padding-top: .25rem; border-top: 1px solid var(--line); }
@@ -218,7 +223,7 @@ body.together .verse blockquote { font-size: 1.25rem; }
 .text .k-is1, .text .k-ms1, .text .k-s1 { font-size: 1.05rem; color: var(--text); }
 .text .gap { height: .9rem; }
 .vn { font: 700 .62em/1 var(--sans); color: var(--muted); margin-right: .2em; vertical-align: super; scroll-margin-top: 30vh; }
-button.vn.hit, .vn.hit { color: var(--on-accent); background: var(--accent); border-radius: 4px; padding: .1em .3em; }
+button.vn.hit, .vn.hit { color: var(--on-accent); background: var(--accent); border-radius: 4px; }
 /* A translators' note: a numbered circle in the text, opening to a grey box. Never Scripture's look. */
 .fn {
   font: 700 .72rem/1 var(--sans); color: var(--accent); background: var(--note); cursor: pointer;
@@ -235,26 +240,22 @@ button.vn.hit, .vn.hit { color: var(--on-accent); background: var(--accent); bor
 .results li { margin-bottom: 1rem; }
 .results a { font-weight: 650; }
 .results p { margin: .2rem 0 0; font: 1.05rem/1.55 var(--serif); }
-mark { background: #f6e7b0; color: inherit; border-radius: 2px; padding: 0 .1em; }
-@media (prefers-color-scheme: dark) { mark { background: #4a3d12; } }
+mark { background: var(--m-gold); color: inherit; border-radius: 2px; padding: 0 .1em; }
 
-/* My study: bookmarks and notes */
-:root {
-  --m-gold: #f6e7b0; --m-blue: #d6e4f7; --m-green: #d8ecd9; --m-rose: #f5dbe0; --m-purple: #e6ddf3; --m-gray: #e4e2dd;
-  --d-gold: #b8860b; --d-blue: #2f6fbf; --d-green: #3c8a4a; --d-rose: #b8475d; --d-purple: #7351a8; --d-gray: #77736b;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #1d3a22; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #33312d;
-    --d-gold: #e8c45a; --d-blue: #7fb0ef; --d-green: #7cc98a; --d-rose: #ec8fa1; --d-purple: #b49be0; --d-gray: #b5b0a6;
-  }
-}
+/* My study: bookmarks and notes (colours above) */
 button.vn {
   font: 700 .62em/1 var(--sans); color: var(--muted); background: none; border: 0; cursor: pointer;
-  vertical-align: super; padding: .35em .25em; margin: -.35em 0 -.35em -.1em; border-radius: 4px; min-width: 1.4em;
+  vertical-align: super; padding: .65em .3em; margin: -.65em -.05em -.65em -.2em; border-radius: 6px; min-width: 2.1em;
 }
 button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); background: var(--accent); }
 .mark { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* The bookmark's name, shown at its first verse, so colour is not the only sign */
+.mark-name {
+  display: inline-flex; align-items: center; gap: .3em; margin-right: .35em; padding: .2em .5em; vertical-align: .15em;
+  font: 600 .62em/1 var(--sans); color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  text-indent: 0; -webkit-user-select: none; user-select: none;
+}
+.mark-name .dot { width: .7em; height: .7em; }
 .mark-gold { background: var(--m-gold); box-shadow: inset 0 -2px 0 var(--d-gold); }
 .mark-blue { background: var(--m-blue); box-shadow: inset 0 -2px 0 var(--d-blue); }
 .mark-green { background: var(--m-green); box-shadow: inset 0 -2px 0 var(--d-green); }
@@ -300,11 +301,22 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .name-row input { flex: 1; min-height: 2.75rem; padding: .4rem .7rem; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--muted); border-radius: var(--radius); }
 .backup { margin-top: 2rem; padding: .25rem 1rem .5rem; background: var(--note); border-radius: var(--radius); }
 .backup .warn { border-left: 3px solid var(--accent); padding-left: .6rem; }
-.tip { color: var(--muted); font-size: .9rem; padding: .45rem .7rem; border: 1px dashed var(--line); border-radius: var(--radius); }
-.tip.dismissible { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-right: .25rem; }
+/* One quiet line of tips above the chapter, closed for good with × */
+.tip { color: var(--muted); font-size: .88rem; line-height: 1.45; padding: .2rem .25rem .2rem .7rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.tip.dismissible { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 #note-title { display: block; width: 100%; min-height: 2.9rem; padding: .55rem .75rem; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--muted); border-radius: var(--radius); }
 .note-hits { margin-bottom: 1rem; }
-.continue-top { margin: 0 0 1rem; }
+.continue-top { display: grid; gap: .5rem; margin: 0 0 1rem; }
+.listen-continue:empty { display: none; }
+.continue-top .btn { width: 100%; }
+.home-more { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.home-more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.shelf-jump { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+.shelf-section h2 { scroll-margin-top: 1rem; }
+.shelf-section h2:focus { outline: none; }
+.excerpt { display: block; font: 1rem/1.5 var(--serif); color: var(--muted); }
+.excerpt.cue { font: .88rem/1.5 var(--sans); }
+.note-meta { display: block; color: var(--muted); font-size: .9rem; }
 .offline-status { list-style: none; padding: 0; margin: 1rem 0; }
 .offline-status li { padding: .7rem .9rem; margin-bottom: .45rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .offline-status li.here { border-color: var(--accent); }
@@ -312,7 +324,6 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .offline-status .tick { color: var(--accent); font-weight: 700; }
 .offline-actions { display: grid; gap: .5rem; justify-items: start; margin-bottom: 1rem; }
 .offline-actions .hint { margin: 0 0 .5rem; }
-.continue-top .btn { width: 100%; }
 .vpanel-title:focus { outline: none; }
 /* Anything focused or opened inside the text stays clear of the pinned Back/Next bar. */
 .text button, .text a, .tnote, .vpanel, .vpanel *, .xref-section { scroll-margin-bottom: 6rem; scroll-margin-top: 1rem; }

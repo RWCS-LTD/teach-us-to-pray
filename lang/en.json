@@ -31,13 +31,26 @@
     "1JN": "1 John"
   },
   "nav": {
-    "about": "About and privacy",
+    "pray": "Pray",
+    "study": "My study",
+    "about": "About",
     "back": "Back",
     "next": "Next",
     "start": "Start",
     "skipQuestion": "Skip this question",
-    "bible": "Bible study",
+    "bible": "Bible",
     "offline": "Use offline"
+  },
+  "display": {
+    "heading": "Display",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "size": "Text size",
+    "standard": "Standard",
+    "large": "Large",
+    "larger": "Larger"
   },
   "guide": {
     "introHeading": "Before you begin",
@@ -78,7 +91,9 @@
     "byMyself": "Pray by myself",
     "byMyselfHint": "A guided prayer in your own words. About 10 minutes.",
     "shareHint": "Guide someone who is ready to turn to Jesus as they pray in their own words.",
-    "whyLink": "Why we pray this way (Matthew 6:5-8)"
+    "whyLink": "Why we pray this way (Matthew 6:5-8)",
+    "readBible": "Or read the Bible",
+    "myStudy": "My study ({n})"
   },
   "why": {
     "heading": "Why we pray this way",
@@ -664,7 +679,7 @@
     "edit": "Edit my words"
   },
   "draft": {
-    "heading": "Saving",
+    "heading": "Saving your words",
     "toggle": "Keep my draft on this device",
     "explain": "Off by default. When on, your words are kept in this browser on this device only. They are never sent anywhere.",
     "erase": "Erase my words",
@@ -741,6 +756,8 @@
   "bible": {
     "heading": "Bible study",
     "continue": "Continue reading: {ref}",
+    "canonLine": "Christian traditions differ on which of these books belong in the Bible. This app lists them by source and takes no position.",
+    "shelvesLabel": "Shelves",
     "goLabel": "Go to a passage",
     "goHint": "For example: John 3:16 or Psalm 23",
     "go": "Go",
@@ -834,6 +851,7 @@
   "study": {
     "myStudy": "My study",
     "tip": "Tap a verse number to bookmark it or write a note.",
+    "openToRead": "Open to read",
     "verseButton": "Verse {v}: bookmark or note",
     "throughVerse": "Through verse",
     "bookmark": "Bookmark",
@@ -936,6 +954,7 @@
     "close": "Close",
     "reading": "Reading {ref}",
     "continueFrom": "Continue from {ref}",
+    "continueListening": "Continue listening at {ref}",
     "phoneLine": "Your device's voice usually stops when the screen locks or you switch apps. The recorded voice is made to keep reading, but some phones and browsers stop it too. Your place is kept.",
     "keys": "Keys: Space plays or pauses. The left and right arrows go to the previous or next verse.",
     "report": "Report a problem with this recording",
