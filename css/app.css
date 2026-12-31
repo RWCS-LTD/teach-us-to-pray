@@ -402,3 +402,8 @@ body.listening { padding-bottom: var(--player-h, 0px); }
   .prayer { border: 0; padding: 0; background: none; box-shadow: none; }
 }
 .offline-audio { margin-top: 2rem; }
+
+/* About */
+.about-list { padding-left: 1.25rem; }
+.about-list li { margin-bottom: .5rem; }
+.more { border-top: 1px solid var(--line); margin-top: 1.5rem; }

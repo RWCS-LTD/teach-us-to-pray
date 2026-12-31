@@ -281,13 +281,14 @@ made = app_js.count("new SpeechSynthesisUtterance(")
 if made == 0 or made != len(re.findall(r"new SpeechSynthesisUtterance\([^;]*\);\n\s*u\.voice = voice;", app_js)):
     problems.append("Listen: every utterance must be given its voice (u.voice = voice) on the next line")
 
-# 15
+# 15: About's closed "More detail" lists what Listen keeps, says it never uses online voices,
+# and counts Listen's words among the ones that are ours
 about = L_en["about"]
-if "chapter announcements in Listen" not in " ".join(about["sources"]):
+more = " ".join(about["more"])
+if "chapter announcements in Listen" not in more or "The app adds no teaching of its own." not in more:
     problems.append("About: the words that are ours must include Listen")
-privacy = " ".join(about["privacy"])
-if "where listening stopped" not in privacy or "Keep screen on setting for Listen" not in privacy or "never uses online voices" not in privacy:
-    problems.append("About: the privacy section must list what Listen keeps and say it never uses online voices")
+if "where listening stopped" not in more or "Keep screen on setting for Listen" not in more or "never uses online voices" not in more:
+    problems.append("About: More detail must list what Listen keeps and say it never uses online voices")
 
 # 16
 ow = [b["code"] for b in json.loads((ROOT / "bible" / "index.json").read_text(encoding="utf-8"))["books"] if b["shelf"] == "ow"]
@@ -296,7 +297,7 @@ if ow != ["ENO", "JUB", "2BA"]:
 manifest = json.loads((ROOT / "sources" / "writings" / "MANIFEST.json").read_text(encoding="utf-8"))
 if sorted(manifest["outputs_sha256"]) != sorted(f"{c}.json" for c in ow) and sorted(manifest["outputs_sha256"]) != sorted(ow):
     problems.append("sources/writings/MANIFEST.json must record every Other ancient writings file")
-if "Charles" not in L_en["app"]["owCredit"] or L_en["bible"]["owCite"] != "Charles" or "R. H. Charles" not in " ".join(about["sources"]):
+if "Charles" not in L_en["app"]["owCredit"] or L_en["bible"]["owCite"] != "Charles" or "R. H. Charles" not in " ".join(about["sources"]) or "R. H. Charles" not in about["license"]:
     problems.append("Other ancient writings must be credited to R. H. Charles in the app and on the About page")
 if "citeOf(note.code)" not in app_js or "L.app.owCredit" not in app_js:
     problems.append("app.js must cite Charles, not the WEB, for Other ancient writings")

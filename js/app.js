@@ -725,22 +725,23 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     };
   }
 
+  // About: purpose, what you can do, the privacy summary, credits and licences, then one closed
+  // "More detail" section. The licence and the WEB, Charles and TSK credits are word for word.
   function aboutView() {
     const a = L.about;
+    const list = (items) => h('ul', { class: 'about-list' }, items.map((t) => h('li', null, t)));
     return {
       title: a.heading,
       nodes: [
         h('h1', null, a.heading),
         h('h2', null, a.whoHeading), paragraphs(a.who),
-        h('h2', null, a.howHeading), paragraphs(a.how),
-        h('h2', { id: 'install' }, a.installHeading), paragraphs(a.install),
-        h('h2', { id: 'listen' }, a.listenHeading), paragraphs(a.listen),
-        h('p', null, h('a', { href: reportUrl(listenPlace()), target: '_blank', rel: 'noopener noreferrer' }, L.listen.report), a.reportNote),
-        h('h2', null, a.privacyHeading), paragraphs(a.privacy),
+        h('h2', null, a.howHeading), list(a.how),
+        h('h2', null, a.privacyHeading), list(a.privacy),
         h('h2', null, a.sourcesHeading), paragraphs(a.sources),
-        h('h2', null, a.doxologyHeading), h('p', null, a.doxology),
-        h('h2', null, a.licenseHeading), h('p', null, a.license),
+        h('p', null, a.license),
+        h('p', null, h('a', { href: reportUrl(listenPlace()), target: '_blank', rel: 'noopener noreferrer' }, L.listen.report), a.reportNote),
         a.sourceCodeUrl && h('p', null, h('a', { href: a.sourceCodeUrl, rel: 'noopener noreferrer' }, a.sourceCodeLabel)),
+        h('details', { class: 'more', id: 'more' }, h('summary', null, a.moreHeading), paragraphs(a.more)),
         h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/' }, L.nav.back)),
       ],
     };
