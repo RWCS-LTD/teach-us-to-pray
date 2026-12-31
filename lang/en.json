@@ -81,10 +81,9 @@
     "heading": "Teach Us to Pray",
     "verses": [
       "LUK 11:1",
-      "MAT 6:9a"
+      "MAT 6:6"
     ],
     "body": [
-      "Each step shows the words of Jesus and asks you a question.",
       "You answer in your own words. The app never writes a prayer for you."
     ],
     "choose": "How would you like to pray?",
@@ -93,7 +92,10 @@
     "shareHint": "Guide someone who is ready to turn to Jesus as they pray in their own words.",
     "whyLink": "Why we pray this way (Matthew 6:5-8)",
     "readBible": "Or read the Bible",
-    "myStudy": "My study ({n})"
+    "myStudy": "My study ({n})",
+    "pickUp": "Pick up where you left off:",
+    "pickReading": "reading {ref}",
+    "pickListening": "listening at {ref}"
   },
   "why": {
     "heading": "Why we pray this way",
@@ -930,7 +932,6 @@
     "close": "Close",
     "reading": "Reading {ref}",
     "continueFrom": "Continue from {ref}",
-    "continueListening": "Continue listening at {ref}",
     "phoneLine": "Your device's voice usually stops when the screen locks or you switch apps. The recorded voice is made to keep reading, but some phones and browsers stop it too. Your place is kept.",
     "keys": "Keys: Space plays or pauses. The left and right arrows go to the previous or next verse.",
     "report": "Report a problem with this recording",

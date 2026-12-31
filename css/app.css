@@ -1,10 +1,11 @@
 /* The "Calm" look, chosen at review of the Phase 0 mock-ups (2026-11-22), warmed to a quiet
- * reading room (2026-12-30). System fonts only: serif for Scripture, plain type for everything else.
+ * reading room (2026-12-30); dark warmed to a deep green-brown (2026-12-31). System fonts only: serif for Scripture, plain type for everything else.
  * Theme: the device's, unless Display (footer) chose Light or Dark: js/theme.js sets data-theme
  * and data-size on <html> before the page is drawn. */
 :root {
   --bg: #f7f4ec; --surface: #fffefa; --text: #252a26; --muted: #545e57; --line: #ddd8cc; --accent: #244a3b; --on-accent: #ffffff;
   --danger: #8a1c1c; --note: #e8eee7; --shadow: none; --rule: #b3975b; color-scheme: light;
+  --glow: rgba(231, 188, 105, .30); --soft: #ece6d6; --soft-line: #8f8771;
   --m-gold: #f6e7b0; --m-blue: #d6e4f7; --m-green: #d8ecd9; --m-rose: #f5dbe0; --m-purple: #e6ddf3; --m-gray: #e4e2dd;
   --d-gold: #8f6a08; --d-blue: #2f6fbf; --d-green: #3c8a4a; --d-rose: #b8475d; --d-purple: #7351a8; --d-gray: #77736b;
   --radius: 14px;
@@ -12,16 +13,18 @@
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 :root[data-theme="dark"] {
-  --bg: #111613; --surface: #1a211d; --text: #e6ece7; --muted: #aab8ae; --line: #2f3a33; --accent: #8fd0b4; --on-accent: #0d241b;
-  --danger: #f2a3a3; --note: #1f2823; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
-  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #1d3a22; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #33312d;
+  --bg: #1d1b14; --surface: #26231b; --text: #ede6d6; --muted: #b9af9b; --line: #3a362b; --accent: #b4d49f; --on-accent: #1d1b14;
+  --danger: #f2a3a3; --note: #2a271e; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
+  --glow: rgba(201, 150, 70, .17); --soft: #2a271e; --soft-line: #7a705a;
+  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #2a3d20; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #3a362d;
   --d-gold: #e8c45a; --d-blue: #7fb0ef; --d-green: #7cc98a; --d-rose: #ec8fa1; --d-purple: #b49be0; --d-gray: #b5b0a6;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-  --bg: #111613; --surface: #1a211d; --text: #e6ece7; --muted: #aab8ae; --line: #2f3a33; --accent: #8fd0b4; --on-accent: #0d241b;
-  --danger: #f2a3a3; --note: #1f2823; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
-  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #1d3a22; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #33312d;
+  --bg: #1d1b14; --surface: #26231b; --text: #ede6d6; --muted: #b9af9b; --line: #3a362b; --accent: #b4d49f; --on-accent: #1d1b14;
+  --danger: #f2a3a3; --note: #2a271e; --shadow: none; --rule: #8c7a4c; color-scheme: dark;
+  --glow: rgba(201, 150, 70, .17); --soft: #2a271e; --soft-line: #7a705a;
+  --m-gold: #4a3d12; --m-blue: #1c3150; --m-green: #2a3d20; --m-rose: #47202a; --m-purple: #33264a; --m-gray: #3a362d;
   --d-gold: #e8c45a; --d-blue: #7fb0ef; --d-green: #7cc98a; --d-rose: #ec8fa1; --d-purple: #b49be0; --d-gray: #b5b0a6;
   }
 }
@@ -306,11 +309,35 @@ button.vn:hover, button.vn[aria-expanded="true"] { color: var(--on-accent); back
 .tip.dismissible { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 #note-title { display: block; width: 100%; min-height: 2.9rem; padding: .55rem .75rem; font: inherit; color: var(--text); background: var(--surface); border: 2px solid var(--muted); border-radius: var(--radius); }
 .note-hits { margin-bottom: 1rem; }
-.continue-top { display: grid; gap: .5rem; margin: 0 0 1rem; }
+/* The start screen: a quiet room. One narrow column, the name once, Scripture with no box
+ * over a soft warm glow (a gradient, never animated), "Pray by myself" first. */
+body.home header.site { justify-content: center; border-bottom: 0; }
+body.home .brand { display: none; }
+body.home main { max-width: 26rem; padding: 1.1rem 1.5rem 2rem; text-align: center; }
+body.home h1 { font: 500 2rem/1.15 var(--serif); margin: .3rem 0 .9rem; }
+body.home h1::after { display: none; }
+.room { margin: 0 -1.5rem 1rem; padding: .9rem 1.5rem .5rem; background: radial-gradient(ellipse 62% 58% at 50% 48%, var(--glow), transparent 72%); }
+.verse.home-q { margin: 0 0 1rem; padding: 0; background: none; border: 0; }
+.home-q blockquote { font: 1.14rem/1.5 var(--serif); }
+.home-q figcaption { font-size: .82rem; letter-spacing: .02em; }
+.home-q figcaption a { color: var(--muted); text-decoration: none; }
+body.home .choices { grid-template-columns: 1fr; gap: .7rem; max-width: 20rem; margin: 0 auto 1rem; }
+body.home .btn.choice { align-items: center; text-align: center; border-radius: 22px; padding: .85rem 1.2rem .8rem; }
+body.home .btn.choice:focus-visible { border-radius: 22px; }
+body.home .btn.choice.primary { background: var(--accent); border-color: var(--accent); }
+body.home .btn.choice.primary strong, body.home .btn.choice.primary span { color: var(--on-accent); }
+body.home .btn.choice.primary span { font-size: .85rem; }
+body.home .btn.choice.soft { background: var(--soft); border: 1.5px solid var(--soft-line); padding: .7rem 1.2rem; min-height: 2.9rem; }
+body.home .btn.choice.soft strong { font-size: 1.0625rem; }
+body.home .btn.choice.soft span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lead, .pickup { color: var(--muted); margin: 0 auto 1rem; max-width: 21rem; }
+.lead { font-size: .95rem; }
+.pickup { font-size: .92rem; }
+.link-btn { font: inherit; color: var(--accent); background: none; border: 0; padding: .15rem 0; text-decoration: underline; cursor: pointer; }
 .listen-continue:empty { display: none; }
-.continue-top .btn { width: 100%; }
-.home-more { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.home-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; margin: 0; }
 .home-more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+body.home .draft { margin-top: 1rem; text-align: left; }
 .shelf-jump { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
 .shelf-section h2 { scroll-margin-top: 1rem; }
 .shelf-section h2:focus { outline: none; }

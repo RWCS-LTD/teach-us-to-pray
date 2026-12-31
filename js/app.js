@@ -324,27 +324,29 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return h('a', { class: 'btn primary grow', href, onclick: fixDay }, label);
   }
 
+  // The start screen: a quiet room. The name once, Luke 11:1 and Matthew 6:6 with no box,
+  // "Pray by myself" first, and for someone returning, one line to pick up where they left off.
   function welcomeView() {
     const w = L.welcome;
-    // Someone who has been reading carries on with one tap.
     const [pCode, pCh] = (store.get(PLACE_KEY) || '').split('/');
     const placeBook = pCode && IDX && bookInfo(pCode);
     const saved = STUDY.bookmarks.length + STUDY.notes.length;
+    const listening = listenContinue(w.pickListening, 'link-btn', () => { pick.hidden = false; if (placeBook) listening.before(' · '); });
+    const pick = h('p', { class: 'pickup', hidden: !placeBook }, w.pickUp + ' ',
+      placeBook && h('a', { href: '#/bible/' + pCode + '/' + pCh }, fill(w.pickReading, { ref: chapterTitle(placeBook, pCh) })), listening);
     return {
       nodes: [
-        (placeBook || listenPlace()) && h('div', { class: 'continue-top' },
-          placeBook && h('a', { class: 'btn', href: '#/bible/' + pCode + '/' + pCh }, fill(B().continue, { ref: chapterTitle(placeBook, pCh) })),
-          listenContinue(LN().continueListening)),
         h('h1', null, w.heading),
-        w.verses.map((r) => passage([r])),
-        paragraphs(w.body),
-        h('h2', null, w.choose),
+        h('div', { class: 'room' }, w.verses.map((r) => passage([r], 'home-q'))),
+        h('h2', { class: 'visually-hidden' }, w.choose),
         h('div', { class: 'choices' },
           choice('#/guide', w.byMyself, w.byMyselfHint, 'primary', fixDay),
-          choice('#/share', L.share.name, w.shareHint, '')),
-        h('p', null, h('a', { href: '#/why' }, w.whyLink)),
+          choice('#/share', L.share.name, w.shareHint, 'soft')),
+        paragraphs(w.body).map((p) => (p.className = 'lead', p)),
+        pick,
         h('p', { class: 'home-more' }, h('a', { href: '#/bible' }, w.readBible),
           saved > 0 && h('a', { href: '#/study' }, fill(w.myStudy, { n: saved }))),
+        h('p', { class: 'home-more' }, h('a', { href: '#/why' }, w.whyLink)),
         draftSection(),
       ],
     };
@@ -2068,6 +2070,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     else if (name === 'bible') view = bibleView(arg, arg2, arg3);
     else if (name === 'study') view = studyView(arg, arg2, arg3, arg4, arg5);
     else if (name === 'offline') view = offlineView();
+    const home = !view;
     if (!view) view = welcomeView();
 
     // The translation credit at the foot of the page: Charles on the Other ancient writings shelf.
@@ -2076,6 +2079,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     // Share Jesus is held between two people, so its text is larger.
     document.body.classList.toggle('together', name === 'share');
     document.body.classList.toggle('reading', name === 'bible' || name === 'study');
+    document.body.classList.toggle('home', home);
     // The header link for this screen is marked. Use offline has none; every other screen is Pray's.
     const here = ['bible', 'study', 'about', 'offline'].includes(name) ? name : 'pray';
     for (const k of ['pray', 'bible', 'study', 'about']) {
@@ -3397,16 +3401,16 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     });
     return box;
   }
-  // "Continue from" on the Bible study home screen ("Continue listening at" on the start screen),
-  // after listening stopped.
-  function listenContinue(label) {
+  // "Continue from" on the Bible study home screen ("listening at" in the start screen's pick-up
+  // line), after listening stopped. shown() runs once the button is there.
+  function listenContinue(label, cls, shown) {
     const box = h('span', { class: 'listen-continue' });
     const place = listenPlace();
     if (!place || !engine.available()) return box;
     engine.ready().then((voices) => {
       if (!voices.length && !engine.recorded()) return;
       box.append(h('button', {
-        type: 'button', class: 'btn',
+        type: 'button', class: cls || 'btn',
         onclick: () => {
           engine.unlock();
           quietRoute = true;
@@ -3414,6 +3418,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           startListening(place.code, place.ch, place.v);
         },
       }, fill(label || LN().continueFrom, { ref: place.ref })));
+      if (shown) shown();
     });
     return box;
   }
