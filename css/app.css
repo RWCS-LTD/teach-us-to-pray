@@ -331,8 +331,8 @@ body.home .btn.choice.soft { background: var(--soft); border: 1.5px solid var(--
 body.home .btn.choice.soft strong { font-size: 1.0625rem; }
 body.home .btn.choice.soft span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lead { color: var(--muted); font-size: .95rem; margin: 0 auto 1rem; max-width: 21rem; }
-/* Continue: the Bible place used last, at the top of the start screen and the Bible page */
-.btn.continue { display: flex; width: 100%; min-height: 2.75rem; padding: .3rem 1rem; font-size: .92rem; border-width: 1.5px; margin: 0 0 .9rem; }
+/* Continue: the Bible place used last, at the top of most pages (see render in app.js) */
+.btn.continue { display: flex; width: fit-content; max-width: 100%; min-height: 2.6rem; padding: .25rem .95rem; font-size: .9375rem; border-width: 1.5px; margin: 0 auto .9rem 0; }
 .home-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; margin: 0; }
 .home-more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 body.home .draft { margin-top: 1rem; text-align: left; }
@@ -431,4 +431,5 @@ body.listening { padding-bottom: var(--player-h, 0px); }
 /* About */
 .about-list { padding-left: 1.25rem; }
 .about-list li { margin-bottom: .5rem; }
-.more { border-top: 1px solid var(--line); margin-top: 1.5rem; }
+.more { border-top: 1px solid var(--line); margin: 1.5rem 0 0; }
+.more + .more { margin-top: 0; }

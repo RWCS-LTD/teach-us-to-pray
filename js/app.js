@@ -326,7 +326,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
 
   // "Continue: John 3": the Bible place used last, read or listened to. The chapter then offers
-  // reading or listening. Only on the start screen and the Bible page; nothing on a first visit.
+  // reading or listening. At the top of every page except a chapter, Share Jesus and praying aloud
+  // (see render); nothing on a first visit.
   function continuePlace() {
     const [code, c] = (store.get(PLACE_KEY) || '').split('/');
     const info = code && IDX && bookInfo(code);
@@ -348,7 +349,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     const saved = STUDY.bookmarks.length + STUDY.notes.length;
     return {
       nodes: [
-        continueButton(),
         h('h1', null, w.heading),
         h('div', { class: 'room' }, w.verses.map((r) => passage([r], 'home-q'))),
         h('h2', { class: 'visually-hidden' }, w.choose),
@@ -739,11 +739,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     };
   }
 
-  // About: purpose, what you can do, the privacy summary, credits and licences, then one closed
-  // "More detail" section. The licence and the WEB, Charles and TSK credits are word for word.
+  // About: what the app is for, what you can do and where, the privacy summary, who made it,
+  // then two closed sections: More detail, and the texts, licences and credits (word for word).
   function aboutView() {
     const a = L.about;
     const list = (items) => h('ul', { class: 'about-list' }, items.map((t) => h('li', null, t)));
+    const link = (href, label, blank) => h('a', { href, rel: 'noopener noreferrer', target: blank ? '_blank' : null }, label);
     return {
       title: a.heading,
       nodes: [
@@ -751,11 +752,12 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
         h('h2', null, a.whoHeading), paragraphs(a.who),
         h('h2', null, a.howHeading), list(a.how),
         h('h2', null, a.privacyHeading), list(a.privacy),
-        h('h2', null, a.sourcesHeading), paragraphs(a.sources),
-        h('p', null, a.license),
-        h('p', null, h('a', { href: reportUrl(listenPlace()), target: '_blank', rel: 'noopener noreferrer' }, L.listen.report), a.reportNote),
-        a.sourceCodeUrl && h('p', null, h('a', { href: a.sourceCodeUrl, rel: 'noopener noreferrer' }, a.sourceCodeLabel)),
+        h('h2', null, a.madeHeading), h('p', null, a.made), h('p', null, link(a.madeLinkUrl, a.madeLinkLabel)),
         h('details', { class: 'more', id: 'more' }, h('summary', null, a.moreHeading), paragraphs(a.more)),
+        h('details', { class: 'more', id: 'credits' }, h('summary', null, a.creditsHeading),
+          paragraphs(a.sources), h('p', null, a.license), paragraphs(a.notes),
+          h('p', null, link(reportUrl(listenPlace()), L.listen.report, true), a.reportNote),
+          a.sourceCodeUrl && h('p', null, link(a.sourceCodeUrl, a.sourceCodeLabel))),
         h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/' }, L.nav.back)),
       ],
     };
@@ -966,7 +968,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return {
       title: B().heading,
       nodes: [
-        continueButton(),
         h('h1', null, B().heading),
         h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/study' }, T().myStudy)),
         h('p', { class: 'hint' }, B().canonLine),
@@ -1857,7 +1858,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   // The files the service worker stores on the first visit: the whole of Pray by myself and
   // Share Jesus. Must equal FILES in sw.js (tools/verify.py checks this).
   const APP_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theme.js', 'lang/en.json', 'scripture/en-web.json',
-    'bible/index.json', 'tsk/index.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+    'bible/index.json', 'tsk/index.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+    'icons/favicon-16.png', 'icons/favicon-32.png'];
   const O = () => L.offline;
   const offlineSizes = () => ({
     download: mb(IDX.books.reduce((n, b) => n + b.download, 0) + (TSKI ? TSKI.books.reduce((n, b) => n + b.download, 0) : 0)),
@@ -2080,6 +2082,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     else if (name === 'offline') view = offlineView();
     const home = !view;
     if (!view) view = welcomeView();
+    // Continue at the top of the page: not on a chapter (it points there), in Share Jesus, or while praying aloud.
+    const chapter = name === 'bible' && arg !== 'search' && IDX && bookInfo(arg) && parseInt(arg2, 10) >= 1 && parseInt(arg2, 10) <= bookInfo(arg).chapters;
+    withContinue = !chapter && !['share', 'pray', 'aloud'].includes(name);
 
     // The translation credit at the foot of the page: Charles on the Other ancient writings shelf.
     const ow = name === 'bible' && arg && bookInfo(arg) && bookInfo(arg).shelf === 'ow';
@@ -2103,8 +2108,9 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     show(view, moveFocus);
   }
 
+  let withContinue = false;
   function show(view, moveFocus) {
-    main.replaceChildren(...[view.nodes].flat(Infinity).filter(Boolean));
+    main.replaceChildren(...[withContinue && continueButton(), view.nodes].flat(Infinity).filter(Boolean));
     document.title = view.title ? view.title + ' | ' + L.app.name : L.app.name;
     const target = view.verse && document.getElementById('v' + view.verse);
     if (moveFocus) {

@@ -689,14 +689,18 @@
     "heading": "About and privacy",
     "whoHeading": "What this app is for",
     "who": [
-      "This app exists only to serve the ministry of Jesus, the Son of God. It shows how he taught us to pray, so that you can pray in your own words. It helps a believer guide someone who is ready to turn to Jesus to pray in their own words. And it lets anyone read and study the Bible at their own pace.",
+      "This app exists only to serve the ministry of Jesus, the Son of God. It helps you pray in your own words, guide someone who is ready to turn to Jesus, and read and study the Bible.",
       "It is free. There are no ads, no accounts, no donations and no tracking."
     ],
-    "howHeading": "What you can do",
+    "howHeading": "What you can do, and where",
     "how": [
-      "Pray by yourself in seven steps, in the order Jesus gave, in your own words. The app never writes a prayer for you.",
-      "Guide someone who is ready to turn to Jesus as they pray in their own words, with \"Share Jesus\".",
-      "Read, search and listen to the Old Testament, New Testament, Apocrypha and Other ancient writings, with bookmarks, notes and cross-references. The recorded voice is a computer voice, not a person."
+      "Pray by myself (start screen): seven steps in the order Jesus gave. Then read it through, pray it aloud, and copy, share, save or print it.",
+      "Share Jesus (start screen): guide someone who is ready to turn to Jesus as they pray in their own words.",
+      "Saving your words (start screen): keep or erase your draft.",
+      "Bible (top of every page): four shelves, go to a passage, search. Continue takes you back to where you last read or listened.",
+      "In a chapter: tap Listen to hear it read aloud (voice, speed, sleep timer and music are in its Settings). The recorded voice is a computer voice, not a person. Tap a verse number to bookmark it, write a note or see cross-references.",
+      "My study (top of every page): your bookmarks and notes, search, names for your six colours, backup, and Erase all.",
+      "Use offline and Display (foot of every page): use the app with no connection; choose the theme and text size. To add it to your home screen, see More detail."
     ],
     "privacyHeading": "Your privacy",
     "privacy": [
@@ -705,28 +709,34 @@
       "The site that hosts the app sends its books, cross-references, recordings and music. Like any website, it can see your connection's internet address and which files are fetched, but not your notes or prayers.",
       "Your words leave the app only if you copy, share, save or print them yourself.",
       "Clearing your browser's data erases your notes and bookmarks unless you have saved a backup file. A backup contains your notes as readable text.",
-      "The GitHub links, \"Source code\" and \"Report a problem with this recording\" (also in Listen's Settings), open only if you tap them."
+      "Three links open GitHub, and only if you tap them: \"Source code\", \"Report a problem with this recording\" (also in Listen's Settings) and the link under \"Who made this\"."
     ],
-    "sourcesHeading": "Texts and licences",
+    "madeHeading": "Who made this",
+    "made": "I follow Jesus and have always found it hard to pray out loud, alone or with others. I built this app to break the ice and help form a habit of prayer. My other projects on GitHub are mostly crypto and financial tools. This is the one I made to grow closer to God.",
+    "madeLinkLabel": "RWCS on GitHub",
+    "madeLinkUrl": "https://github.com/RWCS-LTD",
+    "moreHeading": "More detail",
+    "more": [
+      "To add the app to your home screen: on iPhone or iPad (Safari), tap Share, then \"Add to Home Screen\"; on Android (Chrome), open the menu, then \"Install app\"; on a computer, use the install button in the address bar. On the home screen, your phone is less likely to erase your notes and bookmarks. On iPhone and iPad, the home-screen app keeps its own notes, separate from Safari: move them with a backup file.",
+      "To use the whole app with no connection, open \"Use offline\" and tap \"Keep everything on this device\". Recordings are large (about 1.5 GB in all) and are kept separately.",
+      "If a recording cannot be reached, a voice stored on your device reads instead; Listen never uses online voices. Background music is off unless you turn it on. On some phones, reading or music stops when the screen locks.",
+      "On this device only, the app also remembers your last chapter, where listening stopped and which you used last, your Display choice, tips you closed, whether translators' notes are shown, the speed, voice, chapter announcements and Keep screen on setting for Listen, and the music settings."
+    ],
+    "creditsHeading": "Texts, licences and credits",
     "sources": [
       "Scripture quotations are from the World English Bible (WEB), which is in the public domain. The text was taken from eBible.org, from its files dated 21 November 2026. \"World English Bible\" is a trademark of eBible.org.",
       "The fourth shelf, Other ancient writings, has three books that are not in the World English Bible: 1 Enoch, Jubilees and 2 Baruch. They are R. H. Charles's translations, which are in the public domain, in the editions printed by SPCK: 1 Enoch from his second edition (1912), Jubilees from his 1902 translation (SPCK, 1917), and 2 Baruch from his 1896 translation with his 1913 corrections.",
       "Cross-references are from the Treasury of Scripture Knowledge, in the CrossWire Bible Society's edition (version 1.4) dated about 1880, compiled from the work of Canne, Browne, Blayney, Scott and others. It is in the public domain."
     ],
     "license": "The code is released under the MIT License. The Scripture text and the cross-references are in the public domain. So are R. H. Charles's translations on the Other ancient writings shelf. The recordings for Listen were made with Kokoro-82M, a text-to-speech model released under the Apache License 2.0. The background music in Listen is © Teach Us to Pray, all rights reserved, and may be used only within the Teach Us to Pray app. It is not covered by the MIT License. Music credit: Teach Us to Pray.",
-    "reportNote": " opens a new public issue on GitHub, filled in with the chapter and verse where you last listened, and nothing else. You need a GitHub account to send it.",
-    "sourceCodeLabel": "Source code",
-    "sourceCodeUrl": "https://github.com/learntopray/learntopray.github.io",
-    "moreHeading": "More detail",
-    "more": [
-      "To add the app to your home screen: on iPhone or iPad (Safari), tap Share, then \"Add to Home Screen\"; on Android (Chrome), open the menu, then \"Install app\"; on a computer, use the install button in the address bar. On the home screen, your phone is less likely to erase your notes and bookmarks. On iPhone and iPad, the home-screen app keeps its own notes, separate from Safari: move them with a backup file.",
-      "To use the whole app with no connection, open \"Use offline\" and tap \"Keep everything on this device\". Recordings are large (about 1.5 GB in all) and are kept separately.",
-      "Listen's recordings were made with Kokoro. If one cannot be reached, a voice stored on your device reads instead; Listen never uses online voices. Background music is off unless you turn it on. On some phones, reading or music stops when the screen locks.",
-      "On this device only, the app also remembers your last chapter, where listening stopped, your Display choice, tips you closed, whether translators' notes are shown, the speed, voice, chapter announcements and Keep screen on setting for Listen, and the music settings. When you keep books or recordings, it asks the browser not to erase them.",
+    "notes": [
       "The app adds no teaching of its own. The only words that are ours are the step names, headings, buttons, labels, messages and instructions; the start screen, the questions, ideas and \"Think about\" prompts, and the reminders to pray out loud; the notes and next steps in \"Share Jesus\"; the short lines in the Bible library; the spoken book names, report link and chapter announcements in Listen; and this page. Teach Us to Pray adds one cross-reference of its own, shown apart from the TSK's: Jude 14–15 has words that also appear in 1 Enoch 1:9, so each links to the other.",
       "Editorial parts of the sources are left out: Charles's footnotes, headings and editorial marks; the WEB's preface, glossary and book introductions (except the Prologue of Sirach); and three translators' notes in Daniel (Greek) about the positions of particular churches. 2 Baruch 27:8 is missing in the surviving text, so it is shown as \"8 …\" and not read aloud.",
       "The World English Bible prints one more sentence at the end of Matthew 6:13, which some Greek texts omit. The guided prayer leaves it out; Bible study shows it, with the WEB's footnote."
-    ]
+    ],
+    "reportNote": " opens a new public issue on GitHub, filled in with the chapter and verse where you last listened, and nothing else. You need a GitHub account to send it.",
+    "sourceCodeLabel": "Source code",
+    "sourceCodeUrl": "https://github.com/learntopray/learntopray.github.io"
   },
   "bible": {
     "heading": "Bible study",

@@ -7,7 +7,7 @@
  * version in bible/index.json (tools/verify.py checks they match), so books kept on
  * a phone survive app updates and are replaced only when the Bible files change.
  * Cross-reference files (tsk/<CODE>.json) are kept the same way, in TSK. */
-const CACHE = 'teach-us-to-pray-v44';
+const CACHE = 'teach-us-to-pray-v45';
 const BIBLE = 'teach-us-to-pray-bible-436f2947e2';
 const TSK = 'teach-us-to-pray-tsk-e0305c51f1';
 const FILES = [
@@ -24,6 +24,8 @@ const FILES = [
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/favicon-16.png',
+  'icons/favicon-32.png',
 ];
 
 self.addEventListener('install', (event) => {
