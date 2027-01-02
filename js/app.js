@@ -112,6 +112,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   const DRAFT_KEY = 'teach-us-to-pray-draft';
   const VISIT_KEY = 'teach-us-to-pray-visit';   // sessionStorage: this visit only
   const PLACE_KEY = 'teach-us-to-pray-place';   // the last chapter read, e.g. "JHN/3"
+  const RECENT_KEY = 'teach-us-to-pray-recent'; // which was used last: "read" or "listen"
   const HIDE_NOTES_KEY = 'teach-us-to-pray-hide-notes';
   const HIDE_SAVED_KEY = 'teach-us-to-pray-hide-saved-line'; // the "Saved on this device" line was closed
   const HIDE_TIP_KEY = 'teach-us-to-pray-hide-verse-tip';     // the "Tap a verse number" line was closed
@@ -324,18 +325,30 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     return h('a', { class: 'btn primary grow', href, onclick: fixDay }, label);
   }
 
+  // "Continue: John 3": the Bible place used last, read or listened to. The chapter then offers
+  // reading or listening. Only on the start screen and the Bible page; nothing on a first visit.
+  function continuePlace() {
+    const [code, c] = (store.get(PLACE_KEY) || '').split('/');
+    const info = code && IDX && bookInfo(code);
+    const ch = parseInt(c, 10);
+    const read = info && ch >= 1 && ch <= info.chapters ? { code, ch, v: 0 } : null;
+    const heard = IDX && listenPlace();
+    return (store.get(RECENT_KEY) === 'listen' && heard) || read || heard;
+  }
+  function continueButton() {
+    const place = continuePlace();
+    return place && h('a', { class: 'btn continue', href: '#/bible/' + place.code + '/' + place.ch + (place.v > 0 ? '/' + place.v : '') },
+      fill(B().continue, { ref: chapterTitle(bookInfo(place.code), place.ch) }));
+  }
+
   // The start screen: a quiet room. The name once, Luke 11:1 and Matthew 6:6 with no box,
-  // "Pray by myself" first, and for someone returning, one line to pick up where they left off.
+  // "Pray by myself" first. Someone returning has one Continue button at the top.
   function welcomeView() {
     const w = L.welcome;
-    const [pCode, pCh] = (store.get(PLACE_KEY) || '').split('/');
-    const placeBook = pCode && IDX && bookInfo(pCode);
     const saved = STUDY.bookmarks.length + STUDY.notes.length;
-    const listening = listenContinue(w.pickListening, 'link-btn', () => { pick.hidden = false; if (placeBook) listening.before(' · '); });
-    const pick = h('p', { class: 'pickup', hidden: !placeBook }, w.pickUp + ' ',
-      placeBook && h('a', { href: '#/bible/' + pCode + '/' + pCh }, fill(w.pickReading, { ref: chapterTitle(placeBook, pCh) })), listening);
     return {
       nodes: [
+        continueButton(),
         h('h1', null, w.heading),
         h('div', { class: 'room' }, w.verses.map((r) => passage([r], 'home-q'))),
         h('h2', { class: 'visually-hidden' }, w.choose),
@@ -343,7 +356,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
           choice('#/guide', w.byMyself, w.byMyselfHint, 'primary', fixDay),
           choice('#/share', L.share.name, w.shareHint, 'soft')),
         paragraphs(w.body).map((p) => (p.className = 'lead', p)),
-        pick,
         h('p', { class: 'home-more' }, h('a', { href: '#/bible' }, w.readBible),
           saved > 0 && h('a', { href: '#/study' }, fill(w.myStudy, { n: saved }))),
         h('p', { class: 'home-more' }, h('a', { href: '#/why' }, w.whyLink)),
@@ -949,19 +961,14 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
 
   function bibleHomeView() {
-    const place = store.get(PLACE_KEY);
-    const [pCode, pCh] = (place || '').split('/');
-    const placeBook = pCode && bookInfo(pCode);
     const goInput = h('input', { type: 'text', id: 'bible-go', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'bible-go-hint', enterkeyhint: 'go' });
     const goStatus = h('p', { class: 'status', role: 'status' });
     return {
       title: B().heading,
       nodes: [
+        continueButton(),
         h('h1', null, B().heading),
-        h('div', { class: 'actions' },
-          placeBook && h('a', { class: 'btn primary', href: '#/bible/' + pCode + '/' + pCh },
-            fill(B().continue, { ref: chapterTitle(placeBook, pCh) })),
-          h('a', { class: 'btn', href: '#/study' }, T().myStudy), listenContinue()),
+        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '#/study' }, T().myStudy)),
         h('p', { class: 'hint' }, B().canonLine),
         h('nav', { class: 'shelf-jump', 'aria-label': B().shelvesLabel }, SHELF_KEYS.map((k) => h('button', {
           type: 'button', class: 'xref-link',
@@ -1104,6 +1111,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
       const chapter = book.chapters[ch - 1];
       if (!chapter) return null;
       store.set(PLACE_KEY, info.code + '/' + ch);
+      store.set(RECENT_KEY, 'read');
       const status = h('p', { class: 'status', role: 'status' });
       const prev = neighbour(info, ch, -1);
       const next = neighbour(info, ch, 1);
@@ -2942,6 +2950,10 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
   function saveListen() { store.set(LISTEN_KEY, JSON.stringify(LS)); }
 
+  function setListenPlace(place) {
+    store.set(LISTEN_PLACE_KEY, place);
+    store.set(RECENT_KEY, 'listen');
+  }
   function listenPlace() {
     const [code, ch, v] = (store.get(LISTEN_PLACE_KEY) || '').split('/');
     const info = code && bookInfo(code);
@@ -3109,8 +3121,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     P.gap = false;
     if (item.narr) {
       const next = P.list.find((x) => !x.narr);
-      if (next) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + next.v);
-    } else store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + item.v);
+      if (next) setListenPlace(P.code + '/' + P.ch + '/' + next.v);
+    } else setListenPlace(P.code + '/' + P.ch + '/' + item.v);
     // Fetch the next book, and the next chapter's recording, while the end of this one is read.
     const info = bookInfo(P.code);
     if (k >= P.list.length - 3) {
@@ -3179,7 +3191,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     let book;
     try { book = await getBook(nb.info.code); } catch (e) {
       P.busy = false;
-      store.set(LISTEN_PLACE_KEY, nb.info.code + '/' + nb.ch + '/1');
+      setListenPlace(nb.info.code + '/' + nb.ch + '/1');
       stopWith(fill(LN().notHere, { book: nb.info.name }));
       return;
     }
@@ -3253,7 +3265,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     while (k >= 0 && k < P.list.length && P.list[k].narr) k += d;
     if (k >= 0 && k < P.list.length) {
       P.i = k;
-      store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + P.list[k].v);
+      setListenPlace(P.code + '/' + P.ch + '/' + P.list[k].v);
       if (P.playing) speakFrom(k); else paint();
       return;
     }
@@ -3271,7 +3283,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     let i = d > 0 ? 0 : P.list.length - 1;
     if (d > 0 && !playing) i = P.list.findIndex((x) => !x.narr);
     P.i = i;
-    if (!P.list[i].narr) store.set(LISTEN_PLACE_KEY, P.code + '/' + P.ch + '/' + P.list[i].v);
+    if (!P.list[i].narr) setListenPlace(P.code + '/' + P.ch + '/' + P.list[i].v);
     if (following) { quietRoute = true; location.hash = '#/bible/' + nb.info.code + '/' + nb.ch; }
     if (playing) speakFrom(i); else paint();
   }
@@ -3401,28 +3413,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     });
     return box;
   }
-  // "Continue from" on the Bible study home screen ("listening at" in the start screen's pick-up
-  // line), after listening stopped. shown() runs once the button is there.
-  function listenContinue(label, cls, shown) {
-    const box = h('span', { class: 'listen-continue' });
-    const place = listenPlace();
-    if (!place || !engine.available()) return box;
-    engine.ready().then((voices) => {
-      if (!voices.length && !engine.recorded()) return;
-      box.append(h('button', {
-        type: 'button', class: cls || 'btn',
-        onclick: () => {
-          engine.unlock();
-          quietRoute = true;
-          location.hash = '#/bible/' + place.code + '/' + place.ch;
-          startListening(place.code, place.ch, place.v);
-        },
-      }, fill(label || LN().continueFrom, { ref: place.ref })));
-      if (shown) shown();
-    });
-    return box;
-  }
-
   function initListen() {
     try { LS = Object.assign(LS, JSON.parse(store.get(LISTEN_KEY)) || {}); } catch (e) { /* defaults */ }
     if (!engine.available()) return;

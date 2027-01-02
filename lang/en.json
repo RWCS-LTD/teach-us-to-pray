@@ -92,10 +92,7 @@
     "shareHint": "Guide someone who is ready to turn to Jesus as they pray in their own words.",
     "whyLink": "Why we pray this way (Matthew 6:5-8)",
     "readBible": "Or read the Bible",
-    "myStudy": "My study ({n})",
-    "pickUp": "Pick up where you left off:",
-    "pickReading": "reading {ref}",
-    "pickListening": "listening at {ref}"
+    "myStudy": "My study ({n})"
   },
   "why": {
     "heading": "Why we pray this way",
@@ -733,7 +730,7 @@
   },
   "bible": {
     "heading": "Bible study",
-    "continue": "Continue reading: {ref}",
+    "continue": "Continue: {ref}",
     "canonLine": "Christian traditions differ on which of these books belong in the Bible. This app lists them by source and takes no position.",
     "shelvesLabel": "Shelves",
     "goLabel": "Go to a passage",

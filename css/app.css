@@ -330,11 +330,9 @@ body.home .btn.choice.primary span { font-size: .85rem; }
 body.home .btn.choice.soft { background: var(--soft); border: 1.5px solid var(--soft-line); padding: .7rem 1.2rem; min-height: 2.9rem; }
 body.home .btn.choice.soft strong { font-size: 1.0625rem; }
 body.home .btn.choice.soft span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.lead, .pickup { color: var(--muted); margin: 0 auto 1rem; max-width: 21rem; }
-.lead { font-size: .95rem; }
-.pickup { font-size: .92rem; }
-.link-btn { font: inherit; color: var(--accent); background: none; border: 0; padding: .15rem 0; text-decoration: underline; cursor: pointer; }
-.listen-continue:empty { display: none; }
+.lead { color: var(--muted); font-size: .95rem; margin: 0 auto 1rem; max-width: 21rem; }
+/* Continue: the Bible place used last, at the top of the start screen and the Bible page */
+.btn.continue { display: flex; width: 100%; min-height: 2.75rem; padding: .3rem 1rem; font-size: .92rem; border-width: 1.5px; margin: 0 0 .9rem; }
 .home-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; margin: 0; }
 .home-more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 body.home .draft { margin-top: 1rem; text-align: left; }
